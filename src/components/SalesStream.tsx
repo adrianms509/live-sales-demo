@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Database, Play, Pause, RotateCcw } from '@phosphor-icons/react';
 import { Sale, generateRandomSale } from '@/lib/types';
+import { formatTime } from '@/lib/utils';
 
 interface SalesStreamProps {
   onNewSale: (sale: Sale) => void;
@@ -93,7 +94,7 @@ export function SalesStream({ onNewSale, isRunning, onToggle, onReset }: SalesSt
                       </Badge>
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {sale.store} • {sale.timestamp.toLocaleTimeString('de-DE')}
+                      {sale.store} • {formatTime(sale.timestamp)}
                     </div>
                   </div>
                   <div className="text-right">

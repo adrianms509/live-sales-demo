@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { MessageCircle, Send, Bot, User } from '@phosphor-icons/react';
 import { Sale } from '@/lib/types';
+import { formatTime } from '@/lib/utils';
 
 interface ChatMessage {
   id: string;
@@ -180,7 +181,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
               }`}>
                 <div className="text-sm whitespace-pre-line">{message.content}</div>
                 <div className="text-xs opacity-70 mt-1">
-                  {message.timestamp.toLocaleTimeString('de-DE')}
+                  {formatTime(message.timestamp)}
                 </div>
               </div>
               

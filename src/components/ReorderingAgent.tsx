@@ -5,6 +5,7 @@ import { Progress } from '@/components/ui/progress';
 import { Robot, TrendingUp, Package, AlertTriangle } from '@phosphor-icons/react';
 import { Sale, AgentAction, HORNBACH_PRODUCTS } from '@/lib/types';
 import { useKV } from '@github/spark/hooks';
+import { formatTime } from '@/lib/utils';
 
 interface ReorderingAgentProps {
   sales: Sale[];
@@ -176,7 +177,7 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-xs">
-                      {action.timestamp.toLocaleTimeString('de-DE')}
+                      {formatTime(action.timestamp)}
                     </span>
                     <Badge variant="outline" className="text-xs">
                       {action.confidence}% confident
