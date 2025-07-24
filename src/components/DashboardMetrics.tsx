@@ -54,7 +54,7 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
       {/* Total Revenue */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Gesamtumsatz</CardTitle>
+          <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
           <TrendingUp className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
@@ -74,13 +74,13 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
       {/* Total Sales */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Verkäufe</CardTitle>
+          <CardTitle className="text-sm font-medium">Sales</CardTitle>
           <ShoppingCart className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{totalSales}</div>
           <p className="text-xs text-muted-foreground">
-            {totalUnits} Artikel verkauft
+            {totalUnits} items sold
           </p>
         </CardContent>
       </Card>
@@ -88,13 +88,13 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
       {/* Average Order Value */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Ø Verkaufswert</CardTitle>
+          <CardTitle className="text-sm font-medium">Avg. Order Value</CardTitle>
           <Package className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">€{avgOrderValue.toFixed(2)}</div>
           <p className="text-xs text-muted-foreground">
-            pro Transaktion
+            per transaction
           </p>
         </CardContent>
       </Card>
@@ -102,13 +102,13 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
       {/* Active Stores */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Aktive Filialen</CardTitle>
+          <CardTitle className="text-sm font-medium">Active Stores</CardTitle>
           <Store className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">{Object.keys(storeSales).length}</div>
           <p className="text-xs text-muted-foreground">
-            mit Live-Verkäufen
+            with live sales
           </p>
         </CardContent>
       </Card>
@@ -116,11 +116,11 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
       {/* Top Products */}
       <Card className="md:col-span-2">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Top Produkte</CardTitle>
+          <CardTitle className="text-sm font-medium">Top Products</CardTitle>
         </CardHeader>
         <CardContent>
           {topProducts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Noch keine Verkaufsdaten</p>
+            <p className="text-sm text-muted-foreground">No sales data yet</p>
           ) : (
             <div className="space-y-3">
               {topProducts.map(([product, data], index) => (
@@ -135,7 +135,7 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-semibold">€{data.revenue.toFixed(2)}</div>
-                    <div className="text-xs text-muted-foreground">{data.units} Einheiten</div>
+                    <div className="text-xs text-muted-foreground">{data.units} units</div>
                   </div>
                 </div>
               ))}
@@ -147,11 +147,11 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
       {/* Store Performance */}
       <Card className="md:col-span-2">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">Filial-Performance</CardTitle>
+          <CardTitle className="text-sm font-medium">Store Performance</CardTitle>
         </CardHeader>
         <CardContent>
           {topStores.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Noch keine Verkaufsdaten</p>
+            <p className="text-sm text-muted-foreground">No sales data yet</p>
           ) : (
             <div className="space-y-3">
               {topStores.map(([store, data], index) => (
@@ -165,7 +165,7 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
                   <div className="text-right">
                     <div className="text-sm font-semibold">€{data.revenue.toFixed(2)}</div>
                     <div className="text-xs text-muted-foreground">
-                      {data.count} Verkäufe • Ø €{(data.revenue / data.count).toFixed(2)}
+                      {data.count} sales • Avg €{(data.revenue / data.count).toFixed(2)}
                     </div>
                   </div>
                 </div>

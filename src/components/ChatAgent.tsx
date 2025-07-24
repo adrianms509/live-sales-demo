@@ -23,7 +23,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
     {
       id: '1',
       type: 'assistant',
-      content: 'Hallo! Ich kann Ihnen bei der Analyse Ihrer Live-Verkaufsdaten helfen. Fragen Sie mich nach Trends, Top-Produkten, Umsätzen oder anderen Insights.',
+      content: 'Hello! I can help you analyze your live sales data. Ask me about trends, top products, revenue, or other insights.',
       timestamp: new Date()
     }
   ]);
@@ -64,20 +64,20 @@ export function ChatAgent({ sales }: ChatAgentProps) {
       .sort(([,a], [,b]) => b - a);
 
     // Answer based on question patterns
-    if (lowerQuestion.includes('umsatz') || lowerQuestion.includes('revenue') || lowerQuestion.includes('verkauf')) {
-      return `Der aktuelle Gesamtumsatz beträgt €${totalRevenue.toFixed(2)} aus ${sales.length} Verkäufen (${totalUnits} verkaufte Artikel). Der durchschnittliche Verkaufswert liegt bei €${(totalRevenue / sales.length || 0).toFixed(2)}.`;
+    if (lowerQuestion.includes('umsatz') || lowerQuestion.includes('revenue') || lowerQuestion.includes('verkauf') || lowerQuestion.includes('sales')) {
+      return `Current total revenue is €${totalRevenue.toFixed(2)} from ${sales.length} sales (${totalUnits} items sold). Average order value is €${(totalRevenue / sales.length || 0).toFixed(2)}.`;
     }
     
     if (lowerQuestion.includes('top') || lowerQuestion.includes('best') || lowerQuestion.includes('erfolg')) {
-      return `Top-Produkte nach Umsatz:\n${topProducts.map(([product, revenue], i) => 
+      return `Top Products by Revenue:\n${topProducts.map(([product, revenue], i) => 
         `${i + 1}. ${product}: €${revenue.toFixed(2)}`
-      ).join('\n')}\n\nTop-Filialen:\n${topStores.map(([store, revenue], i) => 
+      ).join('\n')}\n\nTop Stores:\n${topStores.map(([store, revenue], i) => 
         `${i + 1}. ${store}: €${revenue.toFixed(2)}`
       ).join('\n')}`;
     }
     
     if (lowerQuestion.includes('kategorie') || lowerQuestion.includes('category')) {
-      return `Umsatz nach Kategorien:\n${topCategories.map(([category, revenue]) => 
+      return `Revenue by Categories:\n${topCategories.map(([category, revenue]) => 
         `• ${category}: €${revenue.toFixed(2)} (${((revenue / totalRevenue) * 100).toFixed(1)}%)`
       ).join('\n')}`;
     }
@@ -87,21 +87,21 @@ export function ChatAgent({ sales }: ChatAgentProps) {
       const olderSales = sales.slice(10, 20);
       const recentAvg = recentSales.reduce((sum, sale) => sum + sale.total, 0) / recentSales.length;
       const olderAvg = olderSales.reduce((sum, sale) => sum + sale.total, 0) / olderSales.length;
-      const trend = recentAvg > olderAvg ? 'steigend' : 'fallend';
+      const trend = recentAvg > olderAvg ? 'increasing' : 'decreasing';
       const change = Math.abs(((recentAvg - olderAvg) / olderAvg) * 100);
       
-      return `Der Verkaufstrend ist aktuell ${trend}. Der durchschnittliche Verkaufswert der letzten 10 Transaktionen (€${recentAvg.toFixed(2)}) ist ${change.toFixed(1)}% ${trend === 'steigend' ? 'höher' : 'niedriger'} als die vorherigen 10.`;
+      return `Sales trend is currently ${trend}. The average order value of the last 10 transactions (€${recentAvg.toFixed(2)}) is ${change.toFixed(1)}% ${trend === 'increasing' ? 'higher' : 'lower'} than the previous 10.`;
     }
     
     if (lowerQuestion.includes('filiale') || lowerQuestion.includes('store') || lowerQuestion.includes('standort')) {
-      return `Aktuelle Filial-Performance:\n${topStores.map(([store, revenue]) => {
+      return `Current Store Performance:\n${topStores.map(([store, revenue]) => {
         const storeCount = sales.filter(s => s.store === store).length;
-        return `• ${store}: €${revenue.toFixed(2)} (${storeCount} Verkäufe, Ø €${(revenue/storeCount).toFixed(2)})`;
+        return `• ${store}: €${revenue.toFixed(2)} (${storeCount} sales, Avg €${(revenue/storeCount).toFixed(2)})`;
       }).join('\n')}`;
     }
     
     // Default response
-    return `Basierend auf den aktuellen ${sales.length} Verkäufen:\n\n• Gesamtumsatz: €${totalRevenue.toFixed(2)}\n• Verkaufte Artikel: ${totalUnits}\n• Top-Kategorie: ${topCategories[0]?.[0] || 'N/A'}\n• Erfolgreichste Filiale: ${topStores[0]?.[0] || 'N/A'}\n\nFragen Sie mich gerne nach spezifischen Trends, Produkten oder Analysen!`;
+    return `Based on the current ${sales.length} sales:\n\n• Total Revenue: €${totalRevenue.toFixed(2)}\n• Items Sold: ${totalUnits}\n• Top Category: ${topCategories[0]?.[0] || 'N/A'}\n• Best Performing Store: ${topStores[0]?.[0] || 'N/A'}\n\nFeel free to ask me about specific trends, products, or analyses!`;
   };
 
   const handleSend = async () => {
@@ -142,10 +142,10 @@ export function ChatAgent({ sales }: ChatAgentProps) {
   };
 
   const suggestedQuestions = [
-    "Wie ist der aktuelle Umsatz?",
-    "Welche Produkte verkaufen sich am besten?",
-    "Zeige mir den Kategorie-Trend",
-    "Wie performt jede Filiale?"
+    "What is the current revenue?",
+    "Which products sell best?",
+    "Show me category trends",
+    "How is each store performing?"
   ];
 
   return (
@@ -199,7 +199,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
                 <Bot className="h-4 w-4 text-primary-foreground" />
               </div>
               <div className="bg-muted rounded-lg p-3">
-                <div className="text-sm">Analysiere Daten...</div>
+                <div className="text-sm">Analyzing data...</div>
                 <div className="flex gap-1 mt-2">
                   <div className="w-2 h-2 bg-primary rounded-full animate-pulse"></div>
                   <div className="w-2 h-2 bg-primary rounded-full animate-pulse delay-100"></div>
@@ -237,7 +237,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="Fragen Sie nach Ihren Verkaufsdaten..."
+              placeholder="Ask about your sales data..."
               disabled={isLoading}
               className="flex-1"
             />

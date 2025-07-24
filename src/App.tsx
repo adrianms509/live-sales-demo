@@ -37,7 +37,7 @@ function App() {
               <div>
                 <h1 className="text-2xl font-bold">Hornbach Live Sales Demo</h1>
                 <p className="text-sm text-muted-foreground">
-                  Real-time POS streaming mit AI-gestützten Agenten
+                  Real-time POS streaming with AI-powered agents
                 </p>
               </div>
             </div>
@@ -47,7 +47,7 @@ function App() {
                 {isStreaming ? 'Live' : 'Paused'}
               </Badge>
               <Badge variant="secondary">
-                {sales.length} Verkäufe
+                {sales.length} Sales
               </Badge>
             </div>
           </div>
@@ -88,19 +88,19 @@ function App() {
             <div>
               <strong>1. Live Streaming:</strong>
               <p className="text-muted-foreground mt-1">
-                Klicken Sie "Start" um Live-Verkäufe zu simulieren. Passen Sie die Geschwindigkeit nach Bedarf an.
+                Click "Start" to simulate live sales. Adjust speed as needed.
               </p>
             </div>
             <div>
-              <strong>2. Autonome Agenten:</strong>
+              <strong>2. Autonomous Agents:</strong>
               <p className="text-muted-foreground mt-1">
-                Der Reordering-Agent überwacht automatisch Lagerbestände und löst Nachbestellungen aus.
+                The reordering agent automatically monitors inventory and triggers restocking.
               </p>
             </div>
             <div>
               <strong>3. Data Insights:</strong>
               <p className="text-muted-foreground mt-1">
-                Chatten Sie mit Ihren Daten - fragen Sie nach Trends, Top-Produkten oder Filial-Performance.
+                Chat with your data - ask about trends, top products, or store performance.
               </p>
             </div>
           </div>
