@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Sale } from '@/lib/types';
 import { useKV } from '@github/spark/hooks';
 import { SalesStream } from '@/components/SalesStream';
@@ -10,10 +9,15 @@ import { Building2, Zap } from '@phosphor-icons/react';
 
 function App() {
   const [sales, setSales] = useKV<Sale[]>('all-sales', []);
-  const [isStreaming, setIsStreaming] = useState(false);
+  const [isStreaming, setIsStreaming] = useKV('is-streaming', false);
 
   const handleNewSale = (newSale: Sale) => {
-    setSales(currentSales => [newSale, ...currentSales.slice(0, 199)]); // Keep last 200 sales
+    // Ensure proper date serialization for KV storage
+    const serializedSale = {
+      ...newSale,
+      timestamp: newSale.timestamp.toISOString()
+    };
+    setSales(currentSales => [serializedSale as Sale, ...currentSales.slice(0, 199)]); // Keep last 200 sales
   };
 
   const handleToggleStream = () => {
@@ -67,6 +71,7 @@ function App() {
               isRunning={isStreaming}
               onToggle={handleToggleStream}
               onReset={handleReset}
+              recentSales={sales}
             />
           </div>
 

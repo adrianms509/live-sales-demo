@@ -1,38 +1,33 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Database, Play, Pause, RotateCcw } from '@phosphor-icons/react';
 import { Sale, generateRandomSale } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
+import { useKV } from '@github/spark/hooks';
 
 interface SalesStreamProps {
   onNewSale: (sale: Sale) => void;
   isRunning: boolean;
   onToggle: () => void;
   onReset: () => void;
+  recentSales: Sale[]; // Pass recent sales from parent
 }
 
-export function SalesStream({ onNewSale, isRunning, onToggle, onReset }: SalesStreamProps) {
-  const [sales, setSales] = useState<Sale[]>([]);
-  const [speed, setSpeed] = useState(2000); // ms between sales
+export function SalesStream({ onNewSale, isRunning, onToggle, onReset, recentSales }: SalesStreamProps) {
+  const [speed, setSpeed] = useKV('stream-speed', 2000); // Persist speed setting
 
   useEffect(() => {
     if (!isRunning) return;
 
     const interval = setInterval(() => {
       const newSale = generateRandomSale();
-      setSales(prev => [newSale, ...prev.slice(0, 19)]); // Keep last 20 sales
       onNewSale(newSale);
     }, speed);
 
     return () => clearInterval(interval);
   }, [isRunning, speed, onNewSale]);
-
-  const handleReset = () => {
-    setSales([]);
-    onReset();
-  };
 
   return (
     <Card className="h-full">
@@ -63,7 +58,7 @@ export function SalesStream({ onNewSale, isRunning, onToggle, onReset }: SalesSt
           <Button 
             variant="outline" 
             size="sm" 
-            onClick={handleReset}
+            onClick={onReset}
             className="flex items-center gap-1"
           >
             <RotateCcw className="h-4 w-4" />
@@ -73,13 +68,13 @@ export function SalesStream({ onNewSale, isRunning, onToggle, onReset }: SalesSt
       </CardHeader>
       <CardContent className="p-0">
         <div className="max-h-96 overflow-y-auto">
-          {sales.length === 0 ? (
+          {recentSales.length === 0 ? (
             <div className="p-6 text-center text-muted-foreground">
               {isRunning ? 'Waiting for sales...' : 'Click Start to begin streaming sales data'}
             </div>
           ) : (
             <div className="space-y-2 p-4">
-              {sales.map((sale, index) => (
+              {recentSales.slice(0, 20).map((sale, index) => (
                 <div 
                   key={sale.id} 
                   className={`flex items-center justify-between p-3 rounded-lg border transition-all duration-300 ${

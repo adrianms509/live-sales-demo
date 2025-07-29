@@ -11,7 +11,7 @@ interface ChatMessage {
   id: string;
   type: 'user' | 'assistant';
   content: string;
-  timestamp: Date;
+  timestamp: Date | string; // Allow both Date and string to handle serialization
 }
 
 interface ChatAgentProps {
@@ -24,7 +24,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
       id: '1',
       type: 'assistant',
       content: 'Hello! I can help you analyze your live sales data. Ask me about trends, top products, revenue, or other insights.',
-      timestamp: new Date()
+      timestamp: new Date().toISOString()
     }
   ]);
   const [input, setInput] = useState('');
@@ -111,7 +111,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
       id: Date.now().toString(),
       type: 'user',
       content: input,
-      timestamp: new Date()
+      timestamp: new Date().toISOString()
     };
 
     setMessages(prev => [...prev, userMessage]);
@@ -127,7 +127,7 @@ export function ChatAgent({ sales }: ChatAgentProps) {
       id: (Date.now() + 1).toString(),
       type: 'assistant',
       content: response,
-      timestamp: new Date()
+      timestamp: new Date().toISOString()
     };
 
     setMessages(prev => [...prev, assistantMessage]);

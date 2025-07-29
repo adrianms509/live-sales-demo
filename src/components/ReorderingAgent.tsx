@@ -63,7 +63,7 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
     
     const action: AgentAction = {
       id: Date.now().toString(),
-      timestamp: new Date(),
+      timestamp: new Date().toISOString(),
       type: 'reorder',
       product: sale.product,
       message: `Reordering ${inventoryItem.reorderQuantity} units of ${sale.product}`,
@@ -77,7 +77,7 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
     setInventory(currentInventory => 
       currentInventory.map(item => 
         item.product === sale.product 
-          ? { ...item, currentStock: item.currentStock + inventoryItem.reorderQuantity, lastReordered: new Date() }
+          ? { ...item, currentStock: item.currentStock + inventoryItem.reorderQuantity, lastReordered: new Date().toISOString() }
           : item
       )
     );

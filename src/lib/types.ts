@@ -1,6 +1,6 @@
 export interface Sale {
   id: string;
-  timestamp: Date;
+  timestamp: Date | string; // Allow both Date and string to handle KV serialization
   product: string;
   category: string;
   quantity: number;
@@ -15,12 +15,12 @@ export interface InventoryItem {
   currentStock: number;
   reorderThreshold: number;
   reorderQuantity: number;
-  lastReordered?: Date;
+  lastReordered?: Date | string; // Allow both Date and string to handle KV serialization
 }
 
 export interface AgentAction {
   id: string;
-  timestamp: Date;
+  timestamp: Date | string; // Allow both Date and string to handle KV serialization
   type: 'reorder' | 'alert' | 'analysis';
   product?: string;
   message: string;
