@@ -1,61 +1,32 @@
-# 🔥 Hornbach Live Sales Demo
+# Hornbach Live Sales Demo
 
-A cutting-edge demonstration showcasing real-time POS data streaming with AI-powered autonomous agents for inventory management and business intelligence.
+> A multi-agent AI workflow demonstration showcasing real-time POS data streaming and autonomous business intelligence for Hornbach's internal technology fair.
 
-## 🎯 Overview
+## 🎯 Project Overview
 
-This demo simulates the transformative shift from next-day to real-time sales visibility, demonstrating how live POS data streaming enables autonomous AI agents and instant business insights for retail operations.
+This demo transforms traditional next-day sales reporting into real-time business intelligence, demonstrating how Hornbach's new POS system can stream live sales data to enable autonomous AI agents for inventory management and instant data insights.
 
-### Key Value Proposition
-- **From Tomorrow to Now**: Experience the leap from next-day sales reports to real-time data streaming
-- **Autonomous Intelligence**: AI agents automatically manage inventory and provide insights
-- **Instant Analytics**: Chat with your data for immediate business intelligence
+### Key Features
 
-## ✨ Features
+- **🔴 Live Sales Stream**: Real-time POS data simulation with German hardware store products
+- **🤖 Autonomous Reordering Agent**: AI-powered inventory monitoring and automatic restocking decisions  
+- **💬 Business Intelligence Chat**: Natural language querying of live sales data
+- **📊 Real-time Dashboard**: Executive-friendly metrics and performance indicators
+- **💾 Persistent Data Storage**: All sales and agent decisions are preserved across sessions
 
-### 🌊 Live Sales Stream
-- Real-time POS data simulation with German hardware store products
-- Configurable streaming speed and controls
-- Persistent data storage across sessions
-- Realistic transaction patterns
-
-### 🤖 Autonomous Reordering Agent
-- Monitors inventory levels in real-time
-- Generates automatic reorder recommendations
-- Explains decision-making process
-- Tracks reordering history and patterns
-
-### 💬 Business Intelligence Chat
-- Natural language queries on live sales data
-- Instant insights and trend analysis
-- Interactive data visualization
-- Follow-up question capabilities
-
-### 📊 Real-time Dashboard
-- Live sales metrics and KPIs
-- Store performance monitoring
-- Agent activity tracking
-- Executive-friendly visualizations
-
-### 📋 Data Viewer
-- Export sales data to CSV format
-- Raw data inspection capabilities
-- Data persistence management
-- Developer debugging tools
-
-## 🚀 Getting Started
+## 🚀 Quick Start
 
 ### Prerequisites
+
 - Node.js 18+ 
-- npm or yarn
-- Modern web browser
+- npm or yarn package manager
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
    git clone <repository-url>
-   cd hornbach-live-sales-demo
+   cd spark-template
    ```
 
 2. **Install dependencies**
@@ -63,158 +34,208 @@ This demo simulates the transformative shift from next-day to real-time sales vi
    npm install
    ```
 
-3. **Start the development server**
+3. **Start development server**
    ```bash
    npm run dev
    ```
 
-4. **Open your browser**
-   Navigate to `http://localhost:5173`
+4. **Open the demo**
+   Navigate to `http://localhost:5173` in your browser
 
-### Quick Demo Setup
+## 🎪 Demo Walkthrough
 
-1. **Start the live stream** - Click "Start" to begin simulating sales
-2. **Watch the agents work** - Observe autonomous reordering decisions
-3. **Chat with your data** - Ask questions like "What are our top selling products?"
-4. **Export data** - Use the Data Viewer to export CSV files
+### 1. Live Streaming
+- Click **"Start"** to begin simulating live sales
+- Adjust streaming speed with the speed controls
+- Watch as sales data flows in real-time
 
-## 🏗️ Architecture
+### 2. Autonomous Agents
+- **Reordering Agent**: Automatically monitors inventory levels and triggers restocking when thresholds are breached
+- **Chat Agent**: Ask questions like "What are our top-selling products?" or "Which store has the highest revenue today?"
 
-### Tech Stack
-- **Frontend**: React 19 with TypeScript
-- **Styling**: Tailwind CSS with shadcn/ui components
-- **Icons**: Phosphor Icons
-- **Data Visualization**: D3.js and Recharts
-- **AI Integration**: GitHub Spark LLM API
-- **State Management**: GitHub Spark KV storage
-- **Build Tool**: Vite
+### 3. Data Persistence
+- All sales data is automatically saved and persists between sessions
+- View raw data using the **Data Viewer** component
+- Reset data using the **Reset** button when needed
 
-### Component Structure
-```
-src/
-├── components/
-│   ├── SalesStream.tsx      # Live POS data streaming
-│   ├── ReorderingAgent.tsx  # Autonomous inventory agent
-│   ├── ChatAgent.tsx        # Business intelligence chat
-│   ├── DashboardMetrics.tsx # Real-time metrics display
-│   ├── DataViewer.tsx       # Data export and inspection
-│   └── ui/                  # shadcn/ui components
-├── lib/
-│   ├── types.ts             # TypeScript definitions
-│   └── utils.ts             # Utility functions
-└── App.tsx                  # Main application component
-```
-
-## 🎮 Demo Walkthrough
-
-### For Executives
-1. **Start the demonstration** with the live sales stream
-2. **Highlight real-time visibility** as sales appear instantly
-3. **Show autonomous agents** making inventory decisions
-4. **Demonstrate instant insights** through the chat interface
-
-### For Technical Audiences
-1. **Examine the data flow** from POS simulation to AI processing
-2. **Inspect agent decision logic** and reasoning
-3. **Query complex analytics** through natural language
-4. **Export and analyze** raw sales data
-
-### Key Demo Points
-- **Speed of insight**: From days to seconds
-- **Automation capability**: Agents work without human intervention
-- **Accessibility**: Non-technical users can query data naturally
-- **Scalability**: Handles high-frequency sales data
-
-## 🔧 Configuration
-
-### Sales Stream Settings
-- **Speed Control**: Adjust transaction frequency
-- **Product Catalog**: Customize available products
-- **Store Locations**: Configure multiple store simulation
-
-### Agent Behavior
-- **Reorder Thresholds**: Set inventory trigger levels
-- **Decision Frequency**: Control agent activity rate
-- **Response Templates**: Customize agent communication
-
-### Data Persistence
-All data is automatically persisted using GitHub Spark's KV storage:
-- Sales transactions
-- Agent decisions
-- User preferences
-- Streaming state
-
-## 🧪 Development
+## 🛠 Development
 
 ### Available Scripts
+
 - `npm run dev` - Start development server
 - `npm run build` - Build for production
 - `npm run preview` - Preview production build
 - `npm run lint` - Run ESLint
 
-### Adding New Features
-1. **New Components**: Add to `src/components/`
-2. **Data Types**: Update `src/lib/types.ts`
-3. **Utilities**: Extend `src/lib/utils.ts`
-4. **Styling**: Follow Tailwind + shadcn/ui patterns
+### Project Structure
 
-### Debugging
-- Use the Data Viewer component to inspect stored data
-- Check browser console for detailed logs
-- Verify KV storage persistence across sessions
-
-## 🎨 Design System
-
-### Color Palette
-- **Primary**: Professional blue for brand consistency
-- **Secondary**: Muted tones for supporting elements
-- **Accent**: Orange for attention and actions
-- **Success/Warning/Error**: Semantic colors for agent status
-
-### Typography
-- **Font**: Inter for modern, professional appearance
-- **Hierarchy**: Clear heading/body/caption distinctions
-- **Accessibility**: WCAG AA contrast compliance
-
-## 🔐 Security & Privacy
-
-- No real customer data is processed
-- All data remains in browser storage
-- Demo-safe product and location names
-- No external API dependencies for core functionality
-
-## 🚀 Deployment
-
-### Production Build
-```bash
-npm run build
+```
+src/
+├── components/
+│   ├── SalesStream.tsx      # Live sales data generator
+│   ├── ReorderingAgent.tsx  # Autonomous inventory agent
+│   ├── ChatAgent.tsx        # Natural language query interface
+│   ├── DashboardMetrics.tsx # Real-time KPI dashboard
+│   ├── DataViewer.tsx       # Raw data inspection tool
+│   └── ui/                  # Shadcn UI components
+├── lib/
+│   ├── types.ts            # TypeScript type definitions
+│   ├── utils.ts            # Utility functions
+│   └── sampleData.ts       # Demo data generators
+├── App.tsx                 # Main application component
+└── index.css              # Global styles and theme
 ```
 
-### Hosting Options
-- GitHub Pages
-- Vercel
-- Netlify
-- Any static hosting service
+### Key Technologies
+
+- **Frontend**: React 19 + TypeScript + Vite
+- **UI Components**: Shadcn UI + Radix UI
+- **Styling**: Tailwind CSS 4
+- **Icons**: Phosphor Icons
+- **Charts**: D3.js
+- **AI Integration**: GitHub Spark LLM API
+- **Data Persistence**: GitHub Spark KV Store
+
+## 📦 Deployment
+
+### Option 1: GitHub Pages (Recommended)
+
+1. **Build the project**
+   ```bash
+   npm run build
+   ```
+
+2. **Deploy to GitHub Pages**
+   ```bash
+   # Push your code to GitHub first
+   git add .
+   git commit -m "Deploy Hornbach demo"
+   git push origin main
+   
+   # Enable GitHub Pages in repository settings
+   # Select "Deploy from a branch" and choose "main" branch
+   ```
+
+3. **Configure base path** (if deploying to a subdirectory)
+   
+   Update `vite.config.ts`:
+   ```typescript
+   export default defineConfig({
+     base: '/your-repo-name/',  // Add this line
+     plugins: [react()]
+   })
+   ```
+
+### Option 2: Vercel
+
+1. **Install Vercel CLI**
+   ```bash
+   npm i -g vercel
+   ```
+
+2. **Deploy**
+   ```bash
+   vercel --prod
+   ```
+
+### Option 3: Netlify
+
+1. **Build the project**
+   ```bash
+   npm run build
+   ```
+
+2. **Deploy via drag & drop**
+   - Go to [netlify.com/drop](https://netlify.com/drop)
+   - Drag the `dist` folder to deploy
+
+### Option 4: Traditional Web Server
+
+1. **Build the project**
+   ```bash
+   npm run build
+   ```
+
+2. **Upload `dist` folder contents** to your web server
+
+## 🎨 Customization
+
+### Theme & Colors
+
+Modify the color scheme in `src/index.css`:
+
+```css
+:root {
+  --primary: oklch(0.35 0.15 250);    /* Deep blue */
+  --accent: oklch(0.70 0.15 45);      /* Orange highlights */
+  --background: oklch(0.97 0.01 80);  /* Light background */
+  /* ... more theme variables */
+}
+```
+
+### Demo Data
+
+Customize product catalog and store data in `src/lib/sampleData.ts`:
+
+```typescript
+export const SAMPLE_PRODUCTS = [
+  { id: 'DRILL001', name: 'Bosch Schlagbohrmaschine', price: 89.99 },
+  // Add your products here
+];
+
+export const STORES = [
+  { id: 'HB001', name: 'Hornbach Berlin Tempelhof' },
+  // Add your store locations
+];
+```
+
+## 🔧 Troubleshooting
+
+### Common Issues
+
+**"z.timestamp.toLocaleTimeString is not a function"**
+- This occurs when timestamps are stored as strings in KV storage
+- The app automatically handles date serialization - restart the demo if this persists
+
+**Data not persisting**
+- Ensure you're using the `useKV` hook for persistent data
+- Check browser developer tools for any storage errors
+
+**Performance issues with many sales**
+- The app automatically limits to the most recent 200 sales
+- Use the Reset button to clear old data
+
+### Data Management
+
+**Viewing stored data:**
+- Use the Data Viewer component in the demo
+- All data keys are visible and searchable
+
+**Clearing data:**
+- Individual components have reset buttons
+- Or clear browser storage manually in DevTools
+
+## 📊 Demo Metrics
+
+The demo tracks:
+- **Sales Volume**: Total transactions per hour/day
+- **Revenue**: Real-time earnings calculations  
+- **Top Products**: Best-selling items by volume and revenue
+- **Store Performance**: Sales distribution across locations
+- **Agent Activity**: Reordering decisions and chat interactions
 
 ## 🤝 Contributing
 
 1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+2. Create your feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
 
 ## 📄 License
 
-MIT License - see LICENSE file for details
-
-## 📞 Support
-
-For questions about this demo or implementation:
-- Check the [Issues](../../issues) section
-- Review the [PRD](./PRD.md) for detailed specifications
-- Contact the development team
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ---
 
-**Built with ❤️ for Hornbach's digital transformation journey**
+**Built for Hornbach's Technology Fair Demo** 🏪⚡
