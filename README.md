@@ -1,241 +1,230 @@
 # Hornbach Live Sales Demo
 
-> A multi-agent AI workflow demonstration showcasing real-time POS data streaming and autonomous business intelligence for Hornbach's internal technology fair.
+A real-time Point of Sale (POS) streaming demonstration built to showcase the value of live sales data for Hornbach. This application simulates a multi-agent workflow where sales data is streamed in real-time, enabling AI-powered autonomous agents to perform tasks like automatic reordering and data analytics.
 
-## 🎯 Project Overview
+## 🎯 Demo Purpose
 
-This demo transforms traditional next-day sales reporting into real-time business intelligence, demonstrating how Hornbach's new POS system can stream live sales data to enable autonomous AI agents for inventory management and instant data insights.
+This demo illustrates the transformative value of real-time sales data versus traditional next-day reporting. Key benefits demonstrated:
 
-### Key Features
+- **Real-time inventory awareness** - Know what's selling as it happens
+- **Autonomous reordering** - AI agents automatically trigger restocking
+- **Live analytics** - Chat with your sales data for instant insights
+- **Proactive decision making** - React to trends as they develop
 
-- **🔴 Live Sales Stream**: Real-time POS data simulation with German hardware store products
-- **🤖 Autonomous Reordering Agent**: AI-powered inventory monitoring and automatic restocking decisions  
-- **💬 Business Intelligence Chat**: Natural language querying of live sales data
-- **📊 Real-time Dashboard**: Executive-friendly metrics and performance indicators
-- **💾 Persistent Data Storage**: All sales and agent decisions are preserved across sessions
+## 🚀 Features
 
-## 🚀 Quick Start
+### 📊 Live Sales Streaming
+- Simulates real-time POS data streaming
+- Configurable speed and frequency
+- Persistent data storage across sessions
+- Export capabilities to CSV format
 
-### Prerequisites
+### 🤖 AI-Powered Agents
 
-- Node.js 18+ 
-- npm or yarn package manager
+#### Autonomous Reordering Agent
+- Monitors inventory levels in real-time
+- Automatically triggers restock orders when thresholds are met
+- Learns from sales patterns to optimize ordering
+- Provides transparent decision logs
 
-### Installation
+#### Chat Agent
+- Natural language interface for data exploration
+- Ask questions about sales trends, top products, store performance
+- Powered by advanced language models
+- Context-aware responses based on current data
 
-1. **Clone the repository**
+### 📈 Real-time Dashboard
+- Live metrics and KPIs
+- Visual sales trends
+- Store performance indicators
+- Inventory status monitoring
+
+## 🛠️ Technology Stack
+
+- **Frontend**: React 18 with TypeScript
+- **Styling**: Tailwind CSS with shadcn/ui components
+- **Build Tool**: Vite
+- **AI Integration**: OpenAI GPT models
+- **Data Persistence**: Spark KV storage
+- **Icons**: Phosphor Icons
+- **Charts**: Built-in visualization components
+
+## 📋 Prerequisites
+
+- Node.js 18+ and npm
+- Modern web browser
+- Internet connection for AI features
+
+## 🏃‍♂️ Quick Start
+
+### Local Development
+
+1. **Clone and install dependencies:**
    ```bash
    git clone <repository-url>
    cd spark-template
-   ```
-
-2. **Install dependencies**
-   ```bash
    npm install
    ```
 
-3. **Start development server**
+2. **Start development server:**
    ```bash
    npm run dev
    ```
 
-4. **Open the demo**
-   Navigate to `http://localhost:5173` in your browser
+3. **Open your browser:**
+   Navigate to `http://localhost:5173`
 
-## 🎪 Demo Walkthrough
+### Building for Production
 
-### 1. Live Streaming
-- Click **"Start"** to begin simulating live sales
-- Adjust streaming speed with the speed controls
-- Watch as sales data flows in real-time
-
-### 2. Autonomous Agents
-- **Reordering Agent**: Automatically monitors inventory levels and triggers restocking when thresholds are breached
-- **Chat Agent**: Ask questions like "What are our top-selling products?" or "Which store has the highest revenue today?"
-
-### 3. Data Persistence
-- All sales data is automatically saved and persists between sessions
-- View raw data using the **Data Viewer** component
-- Reset data using the **Reset** button when needed
-
-## 🛠 Development
-
-### Available Scripts
-
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run lint` - Run ESLint
-
-### Project Structure
-
-```
-src/
-├── components/
-│   ├── SalesStream.tsx      # Live sales data generator
-│   ├── ReorderingAgent.tsx  # Autonomous inventory agent
-│   ├── ChatAgent.tsx        # Natural language query interface
-│   ├── DashboardMetrics.tsx # Real-time KPI dashboard
-│   ├── DataViewer.tsx       # Raw data inspection tool
-│   └── ui/                  # Shadcn UI components
-├── lib/
-│   ├── types.ts            # TypeScript type definitions
-│   ├── utils.ts            # Utility functions
-│   └── sampleData.ts       # Demo data generators
-├── App.tsx                 # Main application component
-└── index.css              # Global styles and theme
+```bash
+npm run build
 ```
 
-### Key Technologies
+The built files will be in the `dist/` directory.
 
-- **Frontend**: React 19 + TypeScript + Vite
-- **UI Components**: Shadcn UI + Radix UI
-- **Styling**: Tailwind CSS 4
-- **Icons**: Phosphor Icons
-- **Charts**: D3.js
-- **AI Integration**: GitHub Spark LLM API
-- **Data Persistence**: GitHub Spark KV Store
+## 🚀 Deployment Options
 
-## 📦 Deployment
+### GitHub Spark (Recommended)
+This project is designed for GitHub Spark deployment:
 
-### Option 1: GitHub Pages (Recommended)
-
-1. **Build the project**
+1. **Push to GitHub:**
    ```bash
-   npm run build
-   ```
-
-2. **Deploy to GitHub Pages**
-   ```bash
-   # Push your code to GitHub first
-   git add .
-   git commit -m "Deploy Hornbach demo"
    git push origin main
-   
-   # Enable GitHub Pages in repository settings
-   # Select "Deploy from a branch" and choose "main" branch
    ```
 
-3. **Configure base path** (if deploying to a subdirectory)
-   
-   Update `vite.config.ts`:
-   ```typescript
-   export default defineConfig({
-     base: '/your-repo-name/',  // Add this line
-     plugins: [react()]
-   })
-   ```
+2. **Deploy via Spark:**
+   - The application will automatically deploy
+   - No additional configuration needed
+   - Includes persistent storage and AI capabilities
 
-### Option 2: Vercel
+### Vercel Deployment
 
-1. **Install Vercel CLI**
+1. **Install Vercel CLI:**
    ```bash
    npm i -g vercel
    ```
 
-2. **Deploy**
+2. **Deploy:**
    ```bash
-   vercel --prod
+   vercel
    ```
 
-### Option 3: Netlify
+3. **Follow prompts** to complete deployment
 
-1. **Build the project**
-   ```bash
-   npm run build
-   ```
+### Netlify Deployment
 
-2. **Deploy via drag & drop**
-   - Go to [netlify.com/drop](https://netlify.com/drop)
-   - Drag the `dist` folder to deploy
-
-### Option 4: Traditional Web Server
-
-1. **Build the project**
+1. **Build the project:**
    ```bash
    npm run build
    ```
 
-2. **Upload `dist` folder contents** to your web server
+2. **Deploy to Netlify:**
+   - Drag and drop the `dist/` folder to [Netlify Drop](https://app.netlify.com/drop)
+   - Or connect your Git repository for automatic deployments
 
-## 🎨 Customization
+### Docker Deployment
 
-### Theme & Colors
+1. **Create Dockerfile:**
+   ```dockerfile
+   FROM node:18-alpine AS builder
+   WORKDIR /app
+   COPY package*.json ./
+   RUN npm ci
+   COPY . .
+   RUN npm run build
 
-Modify the color scheme in `src/index.css`:
+   FROM nginx:alpine
+   COPY --from=builder /app/dist /usr/share/nginx/html
+   EXPOSE 80
+   CMD ["nginx", "-g", "daemon off;"]
+   ```
 
-```css
-:root {
-  --primary: oklch(0.35 0.15 250);    /* Deep blue */
-  --accent: oklch(0.70 0.15 45);      /* Orange highlights */
-  --background: oklch(0.97 0.01 80);  /* Light background */
-  /* ... more theme variables */
-}
+2. **Build and run:**
+   ```bash
+   docker build -t hornbach-demo .
+   docker run -p 8080:80 hornbach-demo
+   ```
+
+## 🎮 Demo Instructions
+
+### 1. Starting the Sales Stream
+- Click the "Start Stream" button to begin simulating live sales
+- Adjust the speed slider to control data generation rate
+- Sales will automatically persist across browser sessions
+
+### 2. Autonomous Agents in Action
+- **Reordering Agent**: Watch as it automatically detects low inventory and creates restock orders
+- **Chat Agent**: Ask questions like:
+  - "What are our top-selling products today?"
+  - "Which store has the highest revenue?"
+  - "Show me sales trends for the last hour"
+
+### 3. Data Exploration
+- Use the Data Viewer tab to see raw sales data
+- Export data to CSV for external analysis
+- Reset data if needed for fresh demos
+
+## 🔧 Configuration
+
+### Environment Variables
+```bash
+# Optional: Custom AI model settings
+VITE_AI_MODEL=gpt-4o
+VITE_AI_TEMPERATURE=0.7
 ```
 
-### Demo Data
+### Customizing Products and Stores
+Edit `/src/lib/data.ts` to modify:
+- Product catalog
+- Store locations
+- Price ranges
+- Inventory thresholds
 
-Customize product catalog and store data in `src/lib/sampleData.ts`:
+## 📊 Data Persistence
 
-```typescript
-export const SAMPLE_PRODUCTS = [
-  { id: 'DRILL001', name: 'Bosch Schlagbohrmaschine', price: 89.99 },
-  // Add your products here
-];
+The application uses Spark's KV storage system for persistence:
+- **Sales data**: Automatically saved and restored
+- **Agent configurations**: Persist across sessions
+- **User preferences**: Maintained between visits
 
-export const STORES = [
-  { id: 'HB001', name: 'Hornbach Berlin Tempelhof' },
-  // Add your store locations
-];
-```
-
-## 🔧 Troubleshooting
+## 🔍 Troubleshooting
 
 ### Common Issues
 
-**"z.timestamp.toLocaleTimeString is not a function"**
-- This occurs when timestamps are stored as strings in KV storage
-- The app automatically handles date serialization - restart the demo if this persists
+**"Network fails after running"**
+- Check internet connection for AI features
+- Verify Spark environment is properly configured
+
+**"toLocaleTimeString is not a function"**
+- Ensure date objects are properly serialized/deserialized
+- The app includes date utility functions to handle this
 
 **Data not persisting**
-- Ensure you're using the `useKV` hook for persistent data
-- Check browser developer tools for any storage errors
+- Verify Spark KV storage is enabled
+- Check browser console for storage errors
 
-**Performance issues with many sales**
-- The app automatically limits to the most recent 200 sales
-- Use the Reset button to clear old data
-
-### Data Management
-
-**Viewing stored data:**
-- Use the Data Viewer component in the demo
-- All data keys are visible and searchable
-
-**Clearing data:**
-- Individual components have reset buttons
-- Or clear browser storage manually in DevTools
-
-## 📊 Demo Metrics
-
-The demo tracks:
-- **Sales Volume**: Total transactions per hour/day
-- **Revenue**: Real-time earnings calculations  
-- **Top Products**: Best-selling items by volume and revenue
-- **Store Performance**: Sales distribution across locations
-- **Agent Activity**: Reordering decisions and chat interactions
+### Debug Mode
+Add `?debug=true` to the URL for additional logging and debugging information.
 
 ## 🤝 Contributing
 
 1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+2. Create a feature branch: `git checkout -b feature-name`
+3. Commit changes: `git commit -am 'Add feature'`
+4. Push to branch: `git push origin feature-name`
+5. Submit a pull request
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is created as a demonstration for Hornbach. All rights reserved.
+
+## 📞 Support
+
+For questions or support regarding this demo:
+- Check the troubleshooting section above
+- Review the demo walkthrough in the application
+- Contact the development team
 
 ---
 
-**Built for Hornbach's Technology Fair Demo** 🏪⚡
+**Built with ❤️ for Hornbach's digital transformation journey**
