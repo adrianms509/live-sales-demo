@@ -4,7 +4,7 @@ import { SalesStream } from '@/components/SalesStream';
 import { ReorderingAgent } from '@/components/ReorderingAgent';
 import { ChatAgent } from '@/components/ChatAgent';
 import { DashboardMetrics } from '@/components/DashboardMetrics';
-import { DataViewer } from '@/components/DataViewer';
+
 import { Badge } from '@/components/ui/badge';
 import { Building2, Zap } from '@phosphor-icons/react';
 import { ensureDate } from '@/lib/utils';
@@ -88,12 +88,7 @@ function App() {
           </div>
         </div>
 
-        {/* Data Viewer */}
-        <div className="mt-6">
-          <DataViewer />
-        </div>
-
-        {/* Demo Instructions */}
+{/* Demo Instructions */}
         <div className="mt-8 p-6 bg-muted/50 rounded-lg border border-dashed">
           <h3 className="font-semibold mb-3">Demo Walkthrough</h3>
           <div className="grid md:grid-cols-3 gap-4 text-sm">
