@@ -4,8 +4,10 @@ import { SalesStream } from '@/components/SalesStream';
 import { ReorderingAgent } from '@/components/ReorderingAgent';
 import { ChatAgent } from '@/components/ChatAgent';
 import { DashboardMetrics } from '@/components/DashboardMetrics';
+import { DataViewer } from '@/components/DataViewer';
 import { Badge } from '@/components/ui/badge';
 import { Building2, Zap } from '@phosphor-icons/react';
+import { ensureDate } from '@/lib/utils';
 
 function App() {
   const [sales, setSales] = useKV<Sale[]>('all-sales', []);
@@ -15,7 +17,7 @@ function App() {
     // Ensure proper date serialization for KV storage
     const serializedSale = {
       ...newSale,
-      timestamp: newSale.timestamp.toISOString()
+      timestamp: ensureDate(newSale.timestamp).toISOString()
     };
     setSales(currentSales => [serializedSale as Sale, ...currentSales.slice(0, 199)]); // Keep last 200 sales
   };
@@ -84,6 +86,11 @@ function App() {
           <div className="lg:col-span-1">
             <ChatAgent sales={sales} />
           </div>
+        </div>
+
+        {/* Data Viewer */}
+        <div className="mt-6">
+          <DataViewer />
         </div>
 
         {/* Demo Instructions */}
