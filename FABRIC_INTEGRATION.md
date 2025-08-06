@@ -1,141 +1,323 @@
 # Microsoft Fabric Integration Guide
 
-## Features
+This guide provides complete setup instructions for integrating the Hornbach Live Sales Demo with Microsoft Fabric Event House and OneLake.
+
+## Overview
+
+The Hornbach Live Sales Demo integrates with Microsoft Fabric to demonstrate real-time sales streaming capabilities. This replaces the traditional "next-day data" model with immediate insights and autonomous AI agent responses.
+
+### Key Benefits
+- **Real-time Sales Streaming**: Stream POS data live instead of waiting until the next day
+- **Autonomous AI Agents**: Automated reordering and customer service based on live data
+- **Batch Analytics**: Export to OneLake for advanced analytics and BI reporting
+- **Dual Mode Operation**: Use real Fabric data or simulation for demonstrations
+
+## Prerequisites
+
+Before setting up the integration, ensure you have:
+
+1. **Microsoft Fabric Workspace**
+   - Active Microsoft Fabric subscription
+   - Workspace with Event House capabilities
+   - Admin or Contributor permissions
+
+2. **Authentication Credentials**
+   - Service Principal or User credentials with appropriate permissions
+   - Access tokens for both Event House and OneLake
+
+3. **Network Access**
+   - Outbound HTTPS access to your Fabric cluster
+   - No firewall restrictions on port 443
+
+## Part 1: Setting Up Microsoft Fabric Event House
+
+### Step 1: Create Event House Database
+
+1. Navigate to your Microsoft Fabric workspace
+2. Create a new **Event House**
+3. Name it `HornbachPOS` (or customize the database name in the app)
+4. Wait for provisioning to complete
+
+### Step 2: Set Up Data Schema
+
+Create the required tables in your Event House using these KQL commands:
+
+```kql
+// Create SalesStream table for real-time sales data
+.create table SalesStream (
+    TransactionId: string,
+    ProductCode: string,
+    ProductName: string,
+    UnitPrice: decimal,
+    Quantity: int,
+    TotalAmount: decimal,
+    StoreId: string,
+    TimeGenerated: datetime
+)
+
+// Create ProductMaster table for inventory management
+.create table ProductMaster (
+    ProductCode: string,
+    ProductName: string,
+    CurrentStock: int,
+    MinStock: int,
+    MaxStock: int,
+    UnitPrice: decimal,
+    Category: string,
+    LastUpdated: datetime
+)
+
+// Create data mapping for ingestion
+.create table SalesStream ingestion json mapping 'SalesStreamMapping' 
+'['
+'    {"column":"TransactionId", "path":"$.transactionId"},'
+'    {"column":"ProductCode", "path":"$.productCode"},'
+'    {"column":"ProductName", "path":"$.productName"},'
+'    {"column":"UnitPrice", "path":"$.unitPrice"},'
+'    {"column":"Quantity", "path":"$.quantity"},'
+'    {"column":"TotalAmount", "path":"$.totalAmount"},'
+'    {"column":"StoreId", "path":"$.storeId"},'
+'    {"column":"TimeGenerated", "path":"$.timestamp"}'
+']'
+```
+
+### Step 3: Load Sample Data (Optional)
+
+For testing purposes, load sample data:
+
+```kql
+// Insert sample product data
+.ingest inline into table ProductMaster <|
+"TOOL001","Hammer 500g",45,10,100,15.99,"Tools",now()
+"TOOL002","Screwdriver Set",23,5,50,24.99,"Tools",now()
+"PAINT001","White Paint 5L",12,8,30,45.99,"Paint",now()
+"GARDEN001","Garden Hose 20m",8,3,20,35.99,"Garden",now()
+"ELECT001","LED Bulb 10W",67,15,200,8.99,"Electrical",now()
+
+// Insert sample sales data
+.ingest inline into table SalesStream <|
+"TXN001","TOOL001","Hammer 500g",15.99,2,31.98,"STORE001",now()
+"TXN002","PAINT001","White Paint 5L",45.99,1,45.99,"STORE001",now(-5m)
+"TXN003","GARDEN001","Garden Hose 20m",35.99,1,35.99,"STORE002",now(-10m)
+```
+
+### Step 4: Get Connection Details
 
-## Features
+1. In your Event House, go to **Settings** > **Connection strings**
+2. Copy the **Query endpoint** (e.g., `https://your-cluster.kusto.windows.net`)
+3. Note your **Database name** (e.g., `HornbachPOS`)
 
-### Real-time Data Streaming
-- **Event House Integration**: Connect directly to Microsoft Fabric Event House using KQL queries
-- **Live Sales Feed**: Stream sales data in real-time instead of waiting until the next day
-- **Autonomous Agents**: AI agents that respond immediately to sales patterns and inventory levels
+## Part 2: Authentication Setup
 
-### Dual Data Sources
-- **Fabric Mode**: Connect to your actual Event House endpoint for live data
-- **Simulation Mode**: Use generated sample data for demonstration purposes
+### Option A: Using Service Principal (Recommended for Production)
 
+1. **Create Azure AD App Registration**
+   ```bash
+   # Using Azure CLI
+   az ad app create --display-name "HornbachFabricIntegration"
+   ```
 
-1. **Event House Endpoi
-- **Data Export**: Export sales data to OneLake in CSV format for batch analytics
+2. **Create Service Principal**
+   ```bash
+   az ad sp create --id <app-id-from-step-1>
+   ```
 
+3. **Grant Permissions to Event House**
+   ```kql
+   // In your Event House, run:
+   .add database HornbachPOS viewers ('aadapp=<app-id>;<tenant-id>')
+   ```
 
-## Configuration
+4. **Get Access Token**
+   ```bash
+   # Get token for API access
+   az account get-access-token --resource https://api.fabric.microsoft.com
+   ```
 
-### Setting up Fabric Connection
+### Option B: Using User Authentication (For Development)
 
-1. **Event House Endpoint**: Your Fabric cluster endpoint (e.g., `https://your-cluster.kusto.windows.net`)
-2. **Database Name**: The database containing your sales data (default: `HornbachPOS`)
-    Product = ProductName,
+1. **Get User Access Token**
+   - Use Azure CLI: `az account get-access-token --resource https://api.fabric.microsoft.com`
+   - Or use the Microsoft Authentication Library (MSAL) in your application
 
-    Price = UnitPrice,
+2. **Ensure User Permissions**
+   - User must have at least **Viewer** permissions on the Event House
+   - User must be a member of the Fabric workspace
 
-The application uses these sample KQL queries:
+## Part 3: OneLake Configuration
 
-**Sale
-- `TimeGenerated`: S
-- `ProductC
-- `UnitPrice`: Price per unit
+### Step 1: Create OneLake Storage
 
-- `ProductName`: Product n
-- `TimeGenerated`: Event times
-**ProductMaster**
-- `MinStock`: Reorder threshold
+1. In your Fabric workspace, create a **Lakehouse**
+2. Name it `hornbach-analytics` (or customize in the app)
+3. Create a folder structure:
+   ```
+   /sales-data/
+   ├── daily/
+   ├── weekly/
+   └── monthly/
+   ```
 
+### Step 2: Get OneLake Access Details
 
+1. **Account Name**: Your Fabric workspace identifier
+2. **Container Name**: The lakehouse name (e.g., `sales-data`)
+3. **Access Token**: Same token used for Event House
 
-- Sales data available only after ba
-- Manual analysis of tren
+## Part 4: Application Configuration
 
-- I
+### Step 1: Configure Fabric Connection
 
+In the application's Fabric Integration tab:
 
+1. **Enable Fabric Integration**: Toggle the switch to enable
+2. **Event House Endpoint**: Enter your cluster URL
+   ```
+   https://your-fabric-cluster.kusto.windows.net
+   ```
+3. **Database Name**: Enter your database name (default: `HornbachPOS`)
+4. **Access Token**: Paste your authentication token
 
-2. **Sales Anal
-4. **Store Performance**: Live m
-## Technical Architecture
-### Data Flow
-1. **POS System**
-3. **KQL Queries** → Application queries for latest data
-5. **OneLake** →
-###
+### Step 2: Test Connection
 
-- **SalesStrea
+1. Click **Test Connection** to verify connectivity
+2. The app will execute a sample KQL query
+3. Check for successful connection or error messages
 
+### Step 3: Configure OneLake Export
 
-
-3. Automatic pu
-
-1. Customer asks about product pe
-3. Instant analysis of trends
-
-1. End-of-day data export to OneLake
-3. Long-term storage for BI a
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+1. **OneLake Account Name**: Your workspace/account name
+2. **Container Name**: Your lakehouse name (default: `sales-data`)
+3. **Access Token**: Same token as Event House
+
+## Part 5: Testing and Validation
+
+### Test Queries
+
+Use these KQL queries to validate your setup:
+
+```kql
+-- Check recent sales (last 30 minutes)
+SalesStream
+| where TimeGenerated > ago(30m)
+| project TimeGenerated, ProductName, TotalAmount, StoreId
+| order by TimeGenerated desc
+
+-- Check product inventory levels
+ProductMaster
+| where CurrentStock <= MinStock
+| project ProductCode, ProductName, CurrentStock, MinStock
+| order by CurrentStock asc
+
+-- Sales summary by product (last hour)
+SalesStream
+| where TimeGenerated > ago(1h)
+| summarize TotalSales = sum(TotalAmount), UnitsSold = sum(Quantity) by ProductName
+| order by TotalSales desc
+```
+
+### Validation Checklist
+
+- [ ] Event House database created and accessible
+- [ ] Tables created with correct schema
+- [ ] Authentication working (test connection succeeds)
+- [ ] Sample queries return expected results
+- [ ] OneLake container accessible
+- [ ] Data export to OneLake successful
+
+## Part 6: Operational Modes
+
+### Live Fabric Mode
+When properly configured, the application will:
+- Query Event House every 2 seconds for new sales
+- Use real-time data for AI agent decisions
+- Display "Live" badge in the interface
+
+### Simulation Mode
+When Fabric is disabled or connection fails:
+- Generate realistic sales data locally
+- Use simulated inventory levels
+- Display "Simulation" badge in the interface
+
+## Troubleshooting
+
+### Common Issues
+
+**Connection Failed: Authentication Error**
+- Verify your access token is valid and not expired
+- Ensure the service principal has proper permissions
+- Check that the token audience is correct (`https://api.fabric.microsoft.com`)
+
+**Connection Failed: Network Error**
+- Verify the Event House endpoint URL is correct
+- Check firewall/proxy settings allow HTTPS to Fabric
+- Ensure the cluster is running and accessible
+
+**No Data Returned**
+- Check that tables exist in the database
+- Verify table names match the expected schema
+- Ensure sample data has been loaded
+
+**OneLake Export Failed**
+- Verify OneLake credentials and permissions
+- Check container name and path configuration
+- Ensure the lakehouse is accessible
+
+### Error Codes
+
+| Error | Description | Solution |
+|-------|-------------|----------|
+| 401 | Unauthorized | Check access token and permissions |
+| 403 | Forbidden | Verify user/SP has database access |
+| 404 | Not Found | Check endpoint URL and database name |
+| 500 | Server Error | Retry after a few minutes, check Fabric status |
+
+## Advanced Configuration
+
+### Custom KQL Queries
+
+Modify the queries in `/src/lib/fabric.ts` to match your data structure:
+
+```typescript
+export const SAMPLE_KQL_QUERIES = {
+  liveStream: `
+    SalesStream
+    | where TimeGenerated > ago(30m)
+    | project 
+        id = TransactionId,
+        productCode = ProductCode,
+        productName = ProductName,
+        price = UnitPrice,
+        quantity = Quantity,
+        timestamp = TimeGenerated,
+        storeId = StoreId
+    | order by TimeGenerated desc
+  `,
+  // Add your custom queries here
+};
+```
+
+### Performance Optimization
+
+For high-volume scenarios:
+- Implement data partitioning by store or time
+- Use materialized views for common aggregations
+- Configure appropriate retention policies
+- Consider using streaming ingestion for real-time scenarios
+
+### Security Best Practices
+
+1. **Use Service Principals** for production deployments
+2. **Rotate Access Tokens** regularly
+3. **Limit Database Permissions** to minimum required
+4. **Monitor Access Logs** for suspicious activity
+5. **Use Managed Identity** when running in Azure
+
+## Support and Resources
+
+- [Microsoft Fabric Documentation](https://docs.microsoft.com/fabric/)
+- [Event House KQL Reference](https://docs.microsoft.com/azure/data-explorer/kusto/)
+- [OneLake Storage Guide](https://docs.microsoft.com/fabric/onelake/)
+- [Authentication Troubleshooting](https://docs.microsoft.com/fabric/security/)
+
+For technical support, contact your Microsoft Fabric administrator or create a support ticket through the Azure portal.
