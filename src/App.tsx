@@ -4,6 +4,7 @@ import { SalesStream } from '@/components/SalesStream';
 import { ReorderingAgent } from '@/components/ReorderingAgent';
 import { ChatAgent } from '@/components/ChatAgent';
 import { DashboardMetrics } from '@/components/DashboardMetrics';
+import { FabricIntegration } from '@/components/FabricIntegration';
 
 import { Badge } from '@/components/ui/badge';
 import { Zap } from 'lucide-react';
@@ -21,6 +22,21 @@ function App() {
       timestamp: ensureDate(newSale.timestamp).toISOString()
     };
     setSales(currentSales => [serializedSale as Sale, ...currentSales.slice(0, 199)]); // Keep last 200 sales
+  };
+
+  const handleNewSales = (newSales: Sale[]) => {
+    // Handle bulk sales data from Fabric
+    const serializedSales = newSales.map(sale => ({
+      ...sale,
+      timestamp: ensureDate(sale.timestamp).toISOString()
+    }));
+    setSales(currentSales => {
+      const combined = [...serializedSales as Sale[], ...currentSales];
+      const unique = combined.filter((sale, index, arr) => 
+        arr.findIndex(s => s.id === sale.id) === index
+      );
+      return unique.slice(0, 199); // Keep last 200 sales
+    });
   };
 
   const handleToggleStream = () => {
@@ -65,6 +81,11 @@ function App() {
         {/* Dashboard Metrics */}
         <DashboardMetrics sales={sales} />
 
+        {/* Fabric Integration */}
+        <div className="mb-6">
+          <FabricIntegration sales={sales} onNewSales={handleNewSales} />
+        </div>
+
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Sales Stream */}
@@ -94,21 +115,21 @@ function App() {
           <h3 className="font-semibold mb-3">Demo Walkthrough</h3>
           <div className="grid md:grid-cols-3 gap-4 text-sm">
             <div>
-              <strong>1. Live Streaming:</strong>
+              <strong>1. Microsoft Fabric:</strong>
               <p className="text-muted-foreground mt-1">
-                Click "Start" to simulate live sales. Adjust speed as needed.
+                Configure Event House connection for real-time KQL queries or use simulated data.
               </p>
             </div>
             <div>
-              <strong>2. Autonomous Agents:</strong>
+              <strong>2. Live Streaming:</strong>
               <p className="text-muted-foreground mt-1">
-                The reordering agent automatically monitors inventory and triggers restocking.
+                Stream sales from Fabric or simulation. Autonomous agents respond to live data.
               </p>
             </div>
             <div>
-              <strong>3. Data Insights:</strong>
+              <strong>3. Data Export:</strong>
               <p className="text-muted-foreground mt-1">
-                Chat with your data - ask about trends, top products, or store performance.
+                Export sales data to OneLake for batch analytics and advanced processing.
               </p>
             </div>
           </div>
