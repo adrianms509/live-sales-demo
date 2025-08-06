@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Database, Play, Pause, RotateCcw } from '@phosphor-icons/react';
 import { Sale, generateRandomSale } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
-import { useKV } from '@github/spark/hooks';
 
 interface SalesStreamProps {
   onNewSale: (sale: Sale) => void;
@@ -16,18 +15,16 @@ interface SalesStreamProps {
 }
 
 export function SalesStream({ onNewSale, isRunning, onToggle, onReset, recentSales }: SalesStreamProps) {
-  const [speed, setSpeed] = useKV('stream-speed', 2000); // Persist speed setting
-
   useEffect(() => {
     if (!isRunning) return;
 
     const interval = setInterval(() => {
       const newSale = generateRandomSale();
       onNewSale(newSale);
-    }, speed);
+    }, 2000); // Fixed 2 second interval
 
     return () => clearInterval(interval);
-  }, [isRunning, speed, onNewSale]);
+  }, [isRunning, onNewSale]);
 
   return (
     <Card className="h-full">
@@ -37,15 +34,6 @@ export function SalesStream({ onNewSale, isRunning, onToggle, onReset, recentSal
           Live Sales Stream
         </CardTitle>
         <div className="flex items-center gap-2">
-          <select 
-            value={speed} 
-            onChange={(e) => setSpeed(Number(e.target.value))}
-            className="text-sm border rounded px-2 py-1"
-          >
-            <option value={500}>Fast (0.5s)</option>
-            <option value={1000}>Normal (1s)</option>
-            <option value={2000}>Slow (2s)</option>
-          </select>
           <Button 
             variant="outline" 
             size="sm" 
