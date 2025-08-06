@@ -6,8 +6,9 @@ import { ChatAgent } from '@/components/ChatAgent';
 import { DashboardMetrics } from '@/components/DashboardMetrics';
 
 import { Badge } from '@/components/ui/badge';
-import { Building2, Zap } from '@phosphor-icons/react';
+import { Zap } from '@phosphor-icons/react';
 import { ensureDate } from '@/lib/utils';
+import hornbachLogo from '@/assets/images/hornbach.png';
 
 function App() {
   const [sales, setSales] = useKV<Sale[]>('all-sales', []);
@@ -37,8 +38,8 @@ function App() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
-                <Building2 className="h-6 w-6 text-primary-foreground" />
+              <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center p-1">
+                <img src={hornbachLogo} alt="Hornbach" className="w-full h-full object-contain" />
               </div>
               <div>
                 <h1 className="text-2xl font-bold">Hornbach Live Sales Demo</h1>
