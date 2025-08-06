@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Robot, TrendingUp, Package, AlertTriangle } from '@phosphor-icons/react';
+import { Bot, TrendingUp, Package, AlertTriangle } from 'lucide-react';
 import { Sale, AgentAction, HORNBACH_PRODUCTS } from '@/lib/types';
 import { useKV } from '@github/spark/hooks';
 import { formatTime } from '@/lib/utils';
@@ -94,7 +94,7 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
     <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
         <CardTitle className="flex items-center gap-2">
-          <Robot className={`h-5 w-5 ${isProcessing ? 'text-accent animate-pulse' : 'text-primary'}`} />
+          <Bot className={`h-5 w-5 ${isProcessing ? 'text-accent animate-pulse' : 'text-primary'}`} />
           Autonomous Reordering Agent
         </CardTitle>
         {isProcessing && (

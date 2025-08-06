@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Database, Play, Pause, RotateCcw } from '@phosphor-icons/react';
+import { Database, Play, Pause, RotateCcw } from 'lucide-react';
 import { Sale, generateRandomSale } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
 

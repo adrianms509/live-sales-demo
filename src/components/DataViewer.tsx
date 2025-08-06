@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Database, Eye, Trash2, RefreshCw } from '@phosphor-icons/react';
+import { Database, Eye, Trash2, RefreshCw } from 'lucide-react';
 
 export function DataViewer() {
   const [allKeys, setAllKeys] = useState<string[]>([]);

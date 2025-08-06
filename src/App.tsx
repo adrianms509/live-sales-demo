@@ -6,7 +6,7 @@ import { ChatAgent } from '@/components/ChatAgent';
 import { DashboardMetrics } from '@/components/DashboardMetrics';
 
 import { Badge } from '@/components/ui/badge';
-import { Zap } from '@phosphor-icons/react';
+import { Zap } from 'lucide-react';
 import { ensureDate } from '@/lib/utils';
 import hornbachLogo from '@/assets/images/hornbach.png';
 
