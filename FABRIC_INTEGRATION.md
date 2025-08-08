@@ -2,6 +2,33 @@
 
 This guide provides complete setup instructions for integrating the Hornbach Live Sales Demo with Microsoft Fabric Event House and OneLake.
 
+## Quick Start Guide
+
+For a fast setup, follow these essential steps:
+
+1. **Copy the environment template**:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Get your Fabric access token**:
+   ```bash
+   az login
+   az account get-access-token --resource https://api.fabric.microsoft.com
+   ```
+
+3. **Update .env with your credentials**:
+   - Set `FABRIC_ENDPOINT` to your Event House cluster URL
+   - Set `FABRIC_ACCESS_TOKEN` to the token from step 2
+   - Set `FABRIC_ENABLED=true` to enable live data
+   - Configure OneLake settings if using data export
+
+4. **Create Event House database** named `HornbachPOS` and run the setup KQL commands below
+
+5. **Test the connection** in the app's Fabric Integration tab
+
+For detailed instructions, continue with the sections below.
+
 ## Overview
 
 The Hornbach Live Sales Demo integrates with Microsoft Fabric to demonstrate real-time sales streaming capabilities. This replaces the traditional "next-day data" model with immediate insights and autonomous AI agent responses.
@@ -166,7 +193,29 @@ For testing purposes, load sample data:
 
 ## Part 4: Application Configuration
 
-### Step 1: Configure Fabric Connection
+### Step 1: Environment Setup
+
+1. **Copy Environment Template**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Configure Environment Variables**
+   Edit the `.env` file with your actual Fabric credentials:
+   ```bash
+   # Microsoft Fabric Configuration
+   FABRIC_ENDPOINT=https://your-fabric-cluster.kusto.windows.net
+   FABRIC_DATABASE=HornbachPOS
+   FABRIC_ACCESS_TOKEN=your_fabric_access_token_here
+   FABRIC_ENABLED=true
+   
+   # OneLake Configuration
+   ONELAKE_ACCOUNT_NAME=your-workspace-name
+   ONELAKE_CONTAINER_NAME=sales-data
+   ONELAKE_ACCESS_TOKEN=your_onelake_access_token_here
+   ```
+
+### Step 2: Configure Fabric Connection
 
 In the application's Fabric Integration tab:
 
@@ -178,13 +227,15 @@ In the application's Fabric Integration tab:
 3. **Database Name**: Enter your database name (default: `HornbachPOS`)
 4. **Access Token**: Paste your authentication token
 
-### Step 2: Test Connection
+**Note**: Environment variables will pre-populate these fields if configured.
+
+### Step 3: Test Connection
 
 1. Click **Test Connection** to verify connectivity
 2. The app will execute a sample KQL query
 3. Check for successful connection or error messages
 
-### Step 3: Configure OneLake Export
+### Step 4: Configure OneLake Export
 
 1. **OneLake Account Name**: Your workspace/account name
 2. **Container Name**: Your lakehouse name (default: `sales-data`)
