@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Cloud, Database, Upload, TestTube, CheckCircle, AlertCircle } from 'lucide-react';
 import { FabricConfig, getFabricService, OneLakeService, SAMPLE_KQL_QUERIES } from '@/lib/fabric';
 import { Sale } from '@/lib/types';
-import { useKV } from '@github/spark/hooks';
+import { useKV } from '@/hooks/useKV';
 import { toast } from 'sonner';
 
 interface FabricIntegrationProps {

@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Bot, TrendingUp, Package, AlertTriangle } from 'lucide-react';
 import { Sale, AgentAction, HORNBACH_PRODUCTS } from '@/lib/types';
-import { useKV } from '@github/spark/hooks';
+import { useKV } from '@/hooks/useKV';
 import { formatTime } from '@/lib/utils';
 
 interface ReorderingAgentProps {

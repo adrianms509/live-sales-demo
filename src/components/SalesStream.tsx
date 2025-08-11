@@ -7,7 +7,7 @@ import { Database, Play, Pause, RotateCcw, Cloud, TestTube } from 'lucide-react'
 import { Sale, generateRandomSale } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
 import { getFabricService } from '@/lib/fabric';
-import { useKV } from '@github/spark/hooks';
+import { useKV } from '@/hooks/useKV';
 import { toast } from 'sonner';
 
 interface SalesStreamProps {

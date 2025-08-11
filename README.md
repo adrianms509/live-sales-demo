@@ -1,23 +1,288 @@
-# ✨ Welcome to Your Spark Template!
-You've just launched your brand-new Spark Template Codespace — everything’s fired up and ready for you to explore, build, and create with Spark!
+# Hornbach Live Sales Demo
 
-This template is your blank canvas. It comes with a minimal setup to help you get started quickly with Spark development.
+A real-time POS streaming demonstration featuring AI-powered autonomous agents and Microsoft Fabric integration. This project showcases the transformation from traditional "next-day" data analytics to instant, real-time business intelligence.
 
-🚀 What's Inside?
-- A clean, minimal Spark environment
-- Pre-configured for local development
-- Ready to scale with your ideas
-  
-🧠 What Can You Do?
+![Demo Preview](src/assets/images/hornbach_logo.png)
 
-Right now, this is just a starting point — the perfect place to begin building and testing your Spark applications.
+## 🎯 Overview
 
-🧹 Just Exploring?
-No problem! If you were just checking things out and don’t need to keep this code:
+The Hornbach Live Sales Demo demonstrates how modern retail can leverage real-time data streaming to enable:
 
-- Simply delete your Spark.
-- Everything will be cleaned up — no traces left behind.
+- **Live Sales Streaming**: Real-time POS data visualization instead of waiting for next-day reports
+- **Autonomous AI Agents**: Intelligent reordering and customer service based on live data
+- **Interactive Analytics**: Natural language queries against live sales data
+- **Microsoft Fabric Integration**: Direct connection to Event House and OneLake for enterprise-grade data processing
 
-📄 License For Spark Template Resources 
+## ✨ Key Features
 
-The Spark Template files and resources from GitHub are licensed under the terms of the MIT license, Copyright GitHub, Inc.
+### 🔄 Real-Time Sales Stream
+- Live POS transaction simulation with authentic German hardware store products
+- Configurable streaming speed and data generation
+- Visual indicators for new transactions and trends
+- Persistent sales history with session continuity
+
+### 🤖 AI-Powered Agents
+- **Reordering Agent**: Monitors inventory levels and triggers automatic restocking recommendations
+- **Chat Agent**: Natural language interface for querying sales data and generating insights
+- **Real-time Response**: Agents react immediately to sales patterns and threshold breaches
+
+### 📊 Live Dashboard
+- Real-time metrics: sales volume, revenue, top products, store performance
+- Interactive charts powered by Recharts
+- Executive-friendly KPI visualization
+- Historical trend analysis
+
+### ☁️ Microsoft Fabric Integration
+- **Event House**: Direct KQL queries for real-time data streaming
+- **OneLake**: Batch CSV export for advanced analytics
+- **Dual Mode**: Seamless switching between live Fabric data and local simulation
+- **Authentication**: Secure bearer token support
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- **Node.js** 18+ and npm
+- **Git**
+- **Microsoft Fabric** (optional - for live data integration)
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone https://github.com/CindyU-beep/hornbach-real-time-s.git
+cd hornbach-real-time-s
+```
+
+2. **Install dependencies**
+```bash
+npm install
+```
+
+3. **Start development server**
+```bash
+npm run dev
+```
+Open [http://localhost:5173](http://localhost:5173) in your browser.
+
+4. **Build for production**
+```bash
+npm run build
+npm run preview
+```
+
+### Development Commands
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start Vite development server |
+| `npm run build` | Build for production |
+| `npm run preview` | Preview production build |
+| `npm run optimize` | Pre-bundle dependencies |
+
+## 🏗️ Project Architecture
+
+### Frontend Stack
+- **React 18** with TypeScript
+- **Vite** for fast development and building
+- **Tailwind CSS** for styling with custom theme
+- **@github/spark** for enterprise UI components
+- **Recharts** for data visualization
+- **Sonner** for toast notifications
+
+### Data Layer
+- **Local Storage**: Configuration and sales data persistence via `useKV`
+- **Fabric Service**: Abstracted service layer for Event House and OneLake
+- **Simulation Engine**: Realistic sales data generation for demo purposes
+
+### Project Structure
+```
+hornbach-real-time-s/
+├── src/
+│   ├── components/           # React components
+│   │   ├── FabricIntegration.tsx    # Fabric configuration UI
+│   │   ├── SalesStream.tsx          # Live sales feed
+│   │   ├── ReorderingAgent.tsx      # AI reordering agent
+│   │   ├── ChatAgent.tsx            # Natural language chat
+│   │   ├── DashboardMetrics.tsx     # Live metrics dashboard
+│   │   └── ui/                      # Reusable UI primitives
+│   ├── lib/
+│   │   ├── fabric.ts         # Fabric integration services
+│   │   ├── types.ts          # TypeScript definitions
+│   │   └── utils.ts          # Utility functions
+│   ├── assets/               # Static assets
+│   └── styles/               # Custom CSS and themes
+├── FABRIC_INTEGRATION.md     # Complete Fabric setup guide
+├── PRD.md                    # Product requirements document
+└── vite.config.ts           # Vite configuration
+```
+
+## 🔌 Microsoft Fabric Integration
+
+### Quick Setup
+
+1. **Enable Fabric Integration**
+   - Open the "Microsoft Fabric Integration" card in the app
+   - Toggle "Enable Fabric Integration" to ON
+
+2. **Configure Connection**
+   - **Event House Endpoint**: `https://your-cluster.kusto.windows.net`
+   - **Database**: `HornbachPOS` (or your database name)
+   - **Access Token**: Your Fabric authentication token
+
+3. **Test Connection**
+   - Click "Test Connection" to verify setup
+   - Run sample KQL queries in the "KQL Testing" tab
+
+4. **OneLake Export** (Optional)
+   - Configure OneLake account and container
+   - Export sales data as CSV for batch analytics
+
+### Data Schema
+
+The app expects these Event House tables:
+
+- **SalesStream**: Real-time sales transactions
+- **ProductMaster**: Product catalog with inventory levels
+- **InventoryEvents**: Stock level changes
+
+See [`FABRIC_INTEGRATION.md`](FABRIC_INTEGRATION.md) for complete setup instructions.
+
+### Operational Modes
+
+| Mode | Description | Indicator |
+|------|-------------|-----------|
+| **Simulation** | Generates realistic sales data locally | Badge: "Simulation" |
+| **Live Fabric** | Queries real Event House data | Badge: "Live" |
+
+## 🎮 Demo Walkthrough
+
+### For Presenters
+
+1. **Initial Setup** (30 seconds)
+   - Show app in simulation mode
+   - Explain the traditional "next-day data" problem
+
+2. **Live Streaming Demo** (2 minutes)
+   - Start sales stream
+   - Show real-time updates across all components
+   - Highlight immediate data visibility
+
+3. **AI Agent Showcase** (2 minutes)
+   - Trigger reordering agent by low inventory
+   - Demonstrate chat agent with natural language queries
+   - Show autonomous decision-making
+
+4. **Fabric Integration** (2 minutes)
+   - Switch to live Fabric data (if configured)
+   - Show KQL query execution
+   - Demonstrate OneLake export
+
+5. **Business Impact** (1 minute)
+   - Compare real-time vs. next-day scenarios
+   - Highlight cost savings and efficiency gains
+
+### Sample Chat Queries
+
+Try these natural language questions with the Chat Agent:
+
+- "What are our top selling products today?"
+- "Which stores have the highest revenue?"
+- "Show me inventory levels for power tools"
+- "What's the trend for paint sales this week?"
+
+## 🛠️ Development
+
+### Key Components
+
+- **[`FabricService`](src/lib/fabric.ts)**: Handles Event House queries and OneLake exports
+- **[`SalesStream`](src/components/SalesStream.tsx)**: Real-time sales feed with controls
+- **[`ReorderingAgent`](src/components/ReorderingAgent.tsx)**: AI-powered inventory management
+- **[`ChatAgent`](src/components/ChatAgent.tsx)**: Natural language data queries
+
+### Adding Custom KQL Queries
+
+Modify [`SAMPLE_KQL_QUERIES`](src/lib/fabric.ts) to add your own:
+
+```typescript
+export const SAMPLE_KQL_QUERIES = {
+  customQuery: `
+    SalesStream
+    | where TimeGenerated > ago(1h)
+    | summarize Revenue = sum(TotalAmount) by StoreId
+    | order by Revenue desc
+  `
+};
+```
+
+### Styling and Theming
+
+The app uses a custom Tailwind configuration with:
+- **Professional color scheme**: Deep blues with orange accents
+- **Inter font family**: Clean, modern typography
+- **Responsive design**: Mobile-first approach
+- **CSS custom properties**: Defined in [`theme.css`](src/styles/theme.css)
+
+## 🔧 Configuration
+
+### Environment Variables
+
+The app runs entirely client-side. Configuration is managed through the UI and stored locally.
+
+### Security Notes
+
+⚠️ **Important**: This demo stores Fabric tokens in browser localStorage for simplicity. In production:
+
+- Use a backend API to proxy Fabric requests
+- Never expose authentication tokens to the browser
+- Implement proper token management and refresh logic
+
+## 📚 Documentation
+
+- **[Fabric Integration Guide](FABRIC_INTEGRATION.md)**: Complete setup instructions for Microsoft Fabric
+- **[Product Requirements](PRD.md)**: Detailed feature specifications and design decisions
+- **[Component Documentation](src/components/)**: Individual component READMEs and examples
+
+## 🐛 Troubleshooting
+
+### Common Issues
+
+**Port already in use**
+```bash
+npm run dev -- --port 3000
+```
+
+**Fabric connection fails**
+- Verify endpoint URL format: `https://cluster.kusto.windows.net`
+- Check access token permissions
+- Ensure database name matches exactly
+- See [`FABRIC_INTEGRATION.md`](FABRIC_INTEGRATION.md) for detailed troubleshooting
+
+**Blank page or styling issues**
+- Verify Tailwind content paths in [`tailwind.config.js`](tailwind.config.js)
+- Check browser console for JavaScript errors
+- Ensure all dependencies are installed
+
+**Module resolution errors**
+- The `@` alias maps to `src/` directory
+- Restart the dev server after configuration changes
+
+## 🤝 Contributing
+
+This is a demo project for Microsoft Fabric integration showcases. For issues or improvements:
+
+1. Check existing [issues](../../issues)
+2. Create detailed bug reports with reproduction steps
+3. Include environment details (Node version, OS, browser)
+
+## 📄 License
+
+See [LICENSE](LICENSE) for details.
+
+## 🏢 About
+
+Built by the Microsoft Fabric team to demonstrate real-time data streaming capabilities in modern retail environments. This project showcases the transformation from traditional batch processing to live, actionable business intelligence.
+
+---
+
+**Experience the future of retail analytics** - where decisions happen in real-time, not tomorrow. 🚀

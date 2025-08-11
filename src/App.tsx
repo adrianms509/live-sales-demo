@@ -1,5 +1,5 @@
 import { Sale } from '@/lib/types';
-import { useKV } from '@github/spark/hooks';
+import { useKV } from '@/hooks/useKV';
 import { SalesStream } from '@/components/SalesStream';
 import { ReorderingAgent } from '@/components/ReorderingAgent';
 import { ChatAgent } from '@/components/ChatAgent';
