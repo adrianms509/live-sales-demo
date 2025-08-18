@@ -28,19 +28,24 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
     .sort(([,a], [,b]) => b.revenue - a.revenue)
     .slice(0, 5);
 
-  // Store performance
-  const storeSales = sales.reduce((acc, sale) => {
-    if (!acc[sale.store]) {
-      acc[sale.store] = { revenue: 0, count: 0 };
-    }
-    acc[sale.store].revenue += sale.total;
-    acc[sale.store].count += 1;
+  // Store performance - show all 6 stores in consistent order
+  const allStores = ['Hamburg', 'München', 'Berlin', 'Köln', 'Stuttgart', 'Düsseldorf'];
+  
+  const storeSales = allStores.reduce((acc, store) => {
+    acc[store] = { revenue: 0, count: 0 };
     return acc;
   }, {} as Record<string, { revenue: number; count: number }>);
 
-  const topStores = Object.entries(storeSales)
-    .sort(([,a], [,b]) => b.revenue - a.revenue)
-    .slice(0, 3);
+  // Add actual sales data
+  sales.forEach(sale => {
+    if (storeSales[sale.store]) {
+      storeSales[sale.store].revenue += sale.total;
+      storeSales[sale.store].count += 1;
+    }
+  });
+
+  const allStoresData = allStores.map(store => [store, storeSales[store]] as [string, { revenue: number; count: number }])
+    .sort(([,a], [,b]) => b.revenue - a.revenue);
 
   // Recent sales trend (last 10 vs previous 10)
   const recentSales = sales.slice(0, 10);
@@ -58,7 +63,7 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
           <TrendingUp className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">€{totalRevenue.toFixed(2)}</div>
+          <div className="text-2xl font-bold">€{totalRevenue.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div className="flex items-center gap-2 mt-1">
             <Badge 
               variant={trendPercentage >= 0 ? "default" : "destructive"} 
@@ -66,7 +71,7 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
             >
               {trendPercentage >= 0 ? '+' : ''}{trendPercentage.toFixed(1)}%
             </Badge>
-            <p className="text-xs text-muted-foreground">vs. previous period</p>
+            <p className="text-xs text-muted-foreground">vs. previous 10 sales</p>
           </div>
         </CardContent>
       </Card>
@@ -150,28 +155,36 @@ export function DashboardMetrics({ sales }: DashboardMetricsProps) {
           <CardTitle className="text-sm font-medium">Store Performance</CardTitle>
         </CardHeader>
         <CardContent>
-          {topStores.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No sales data yet</p>
-          ) : (
-            <div className="space-y-3">
-              {topStores.map(([store, data], index) => (
-                <div key={store} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-6 h-6 rounded-full bg-accent/10 flex items-center justify-center text-xs font-medium">
-                      {index + 1}
-                    </div>
-                    <span className="text-sm font-medium">{store}</span>
+          <div className="space-y-2">
+            {allStoresData.map(([store, data], index) => (
+              <div key={store} className="flex items-center justify-between py-1">
+                <div className="flex items-center gap-3">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium ${
+                    data.revenue > 0 ? 'bg-accent/10' : 'bg-gray-100'
+                  }`}>
+                    {index + 1}
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-semibold">€{data.revenue.toFixed(2)}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {data.count} sales • Avg €{(data.revenue / data.count).toFixed(2)}
-                    </div>
+                  <span className={`text-sm font-medium ${data.revenue > 0 ? '' : 'text-gray-400'}`}>
+                    {store}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <div className={`text-sm font-semibold ${data.revenue > 0 ? '' : 'text-gray-400'}`}>
+                    €{data.revenue.toFixed(2)}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {data.count > 0 ? (
+                      <>
+                        {data.count} sales • Avg €{(data.revenue / data.count).toFixed(2)}
+                      </>
+                    ) : (
+                      'No sales yet'
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
     </div>

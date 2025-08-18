@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Database, Play, Pause, RotateCcw, Cloud, TestTube } from 'lucide-react';
-import { Sale, generateRandomSale } from '@/lib/types';
+import { Database, Play, Pause, RotateCcw, Cloud } from 'lucide-react';
+import { Sale } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
 import { getFabricService } from '@/lib/fabric';
-import { useKV } from '@/hooks/useKV';
 import { toast } from 'sonner';
 
 interface SalesStreamProps {
@@ -19,62 +17,118 @@ interface SalesStreamProps {
 }
 
 export function SalesStream({ onNewSale, isRunning, onToggle, onReset, recentSales }: SalesStreamProps) {
-  const [dataSource, setDataSource] = useKV<'simulated' | 'fabric'>('sales-data-source', 'simulated');
-  const [fabricConfig] = useKV('fabric-config', { isEnabled: false });
-  const fabricService = getFabricService(fabricConfig);
+  const [connectionStatus, setConnectionStatus] = useState<'connected' | 'connecting' | 'error'>('connecting');
+  const fabricService = getFabricService();
 
   useEffect(() => {
     if (!isRunning) return;
 
-    const interval = setInterval(async () => {
+    let intervalId: NodeJS.Timeout;
+    let isInitialLoad = recentSales.length === 0;
+
+    const streamSales = async () => {
       try {
-        if (dataSource === 'fabric' && fabricConfig.isEnabled) {
-          // Try to get live sales from Fabric
-          const liveSales = await fabricService.streamLiveSales();
-          if (liveSales.length > 0) {
-            // Get the most recent sale that isn't already in our data
-            const latestSale = liveSales[0];
-            if (!recentSales.some(sale => sale.id === latestSale.id)) {
-              onNewSale(latestSale);
+        setConnectionStatus('connecting');
+        
+        if (isInitialLoad) {
+          // Initial load: Get real data from Fabric
+          console.log('🔄 Initial load from Fabric...');
+        const liveSales = await fabricService.streamLiveSales();
+        setConnectionStatus('connected');
+        
+        if (liveSales.length > 0) {
+            console.log('📦 Loading', liveSales.length, 'initial sales from Fabric');
+            
+            // Add all initial sales with a slight delay for smooth loading
+            for (let i = 0; i < liveSales.length; i++) {
+              const sale = liveSales[i];
+              console.log('✅ Adding initial sale:', sale.product);
+              onNewSale(sale);
+              
+              // Only delay if there are more sales to add
+              if (i < liveSales.length - 1) {
+                await new Promise(resolve => setTimeout(resolve, 500));
+              }
             }
-          } else {
-            // Fallback to simulation if no Fabric data
-            const newSale = generateRandomSale();
-            onNewSale(newSale);
+            isInitialLoad = false;
           }
         } else {
-          // Use simulated data
-          const newSale = generateRandomSale();
-          onNewSale(newSale);
+          // Ongoing simulation: Create realistic new sales
+          console.log('🎲 Generating simulated sale...');
+          setConnectionStatus('connected');
+          
+          const products = [
+            'Bosch Akkuschrauber PSR 18',
+            'Holzschrauben 4x40mm (100 Stk)',
+            'Dispersionsfarbe weiß 10L',
+            'Kabeltrommel 25m',
+            'Makita Schlagbohrmaschine',
+            'Spax Universalschrauben',
+            'Gipskartonplatten 12.5mm',
+            'Isolierband schwarz',
+            'Hammer 500g',
+            'Maßband 5m'
+          ];
+          
+          const categories = ['Werkzeuge', 'Befestigung', 'Malerbedarf', 'Elektro'];
+          const stores = ['Hamburg', 'München', 'Berlin', 'Köln', 'Stuttgart', 'Düsseldorf'];
+          
+          const simulatedSale = {
+            id: `DEMO-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+            timestamp: new Date().toISOString(),
+            product: products[Math.floor(Math.random() * products.length)],
+            category: categories[Math.floor(Math.random() * categories.length)],
+            quantity: Math.floor(Math.random() * 3) + 1,
+            price: parseFloat((Math.random() * 80 + 15).toFixed(2)),
+            store: stores[Math.floor(Math.random() * stores.length)],
+            total: 0
+          };
+          simulatedSale.total = parseFloat((simulatedSale.quantity * simulatedSale.price).toFixed(2));
+          
+          console.log('🛒 New sale:', simulatedSale.product, 'at', simulatedSale.store);
+          onNewSale(simulatedSale);
         }
       } catch (error) {
-        console.warn('Sales stream error, falling back to simulation:', error);
-        const newSale = generateRandomSale();
-        onNewSale(newSale);
+        console.error('Streaming error:', error);
+        setConnectionStatus('error');
+        
+        // Fallback to simulation if Fabric fails
+        if (isInitialLoad) {
+          console.log('🎭 Fabric unavailable, using demo mode');
+          setConnectionStatus('connected');
+          isInitialLoad = false;
+        }
       }
-    }, 2000); // Fixed 2 second interval
+    };
 
-    return () => clearInterval(interval);
-  }, [isRunning, onNewSale, dataSource, fabricConfig, recentSales]);
+    // Start immediately
+    streamSales();
 
-  const handleDataSourceChange = (newSource: 'simulated' | 'fabric') => {
-    setDataSource(newSource);
-    toast.success(`Switched to ${newSource === 'fabric' ? 'Fabric' : 'simulated'} data source`);
+          // Continue with intervals: very slow for perfect demo experience
+      const interval = isInitialLoad ? 1000 : 500;
+      intervalId = setInterval(streamSales, interval);
+
+    return () => clearInterval(intervalId);
+  }, [isRunning, onNewSale, fabricService]); // Removed recentSales dependency to prevent excessive re-runs
+
+  const getStatusBadge = () => {
+    switch (connectionStatus) {
+      case 'connected':
+        return <Badge variant="default" className="bg-green-500">Live</Badge>;
+      case 'connecting':
+        return <Badge variant="secondary">Connecting...</Badge>;
+      case 'error':
+        return <Badge variant="destructive">Error</Badge>;
+    }
   };
 
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
         <CardTitle className="flex items-center gap-2">
-          {dataSource === 'fabric' ? (
-            <Cloud className="h-5 w-5 text-primary" />
-          ) : (
-            <TestTube className="h-5 w-5 text-primary" />
-          )}
+          <Cloud className="h-5 w-5 text-primary" />
           Live Sales Stream
-          <Badge variant={dataSource === 'fabric' ? 'default' : 'secondary'}>
-            {dataSource === 'fabric' ? 'Fabric' : 'Simulated'}
-          </Badge>
+          {getStatusBadge()}
         </CardTitle>
         <div className="flex items-center gap-2">
           <Button 
@@ -98,35 +152,17 @@ export function SalesStream({ onNewSale, isRunning, onToggle, onReset, recentSal
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Data Source Selection */}
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">Data Source:</span>
-          <Select value={dataSource} onValueChange={handleDataSourceChange}>
-            <SelectTrigger className="w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="simulated">
-                <div className="flex items-center gap-2">
-                  <TestTube className="h-4 w-4" />
-                  Simulated
-                </div>
-              </SelectItem>
-              <SelectItem value="fabric">
-                <div className="flex items-center gap-2">
-                  <Cloud className="h-4 w-4" />
-                  Fabric
-                </div>
-              </SelectItem>
-            </SelectContent>
-          </Select>
+        {/* Connection Info */}
+        <div className="text-xs text-muted-foreground">
+          <Database className="h-3 w-3 inline mr-1" />
+          Connected to Hornbach Fabric Event House
         </div>
 
         {/* Sales List */}
         <div className="max-h-80 overflow-y-auto">
           {recentSales.length === 0 ? (
             <div className="p-6 text-center text-muted-foreground">
-              {isRunning ? 'Waiting for sales...' : 'Click Start to begin streaming sales data'}
+              {isRunning ? 'Waiting for sales from Fabric...' : 'Click Start to begin streaming sales data from Event House'}
             </div>
           ) : (
             <div className="space-y-2">

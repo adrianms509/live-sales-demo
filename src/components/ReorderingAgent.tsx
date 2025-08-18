@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Bot, TrendingUp, Package, AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Bot, TrendingUp, Package, AlertTriangle, Pause, Play } from 'lucide-react';
 import { Sale, AgentAction, HORNBACH_PRODUCTS } from '@/lib/types';
 import { useKV } from '@/hooks/useKV';
 import { formatTime } from '@/lib/utils';
@@ -24,9 +25,10 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
   
   const [actions, setActions] = useKV<AgentAction[]>('agent-actions', []);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
-    if (sales.length === 0) return;
+    if (sales.length === 0 || isPaused) return;
 
     const latestSale = sales[0];
     
@@ -44,9 +46,11 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
     if (updatedItem && (updatedItem.currentStock - latestSale.quantity) <= updatedItem.reorderThreshold) {
       triggerReorderDecision(latestSale, updatedItem.currentStock - latestSale.quantity);
     }
-  }, [sales, inventory, setInventory]);
+  }, [sales, inventory, setInventory, isPaused]);
 
   const triggerReorderDecision = async (sale: Sale, newStock: number) => {
+    if (isPaused) return;
+    
     setIsProcessing(true);
     
     // Simulate AI processing delay
@@ -85,26 +89,74 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
     setIsProcessing(false);
   };
 
+  const togglePause = () => {
+    setIsPaused(!isPaused);
+  };
+
   const criticalItems = inventory.filter(item => item.currentStock <= item.reorderThreshold * 0.5);
   const lowStockItems = inventory.filter(item => 
     item.currentStock <= item.reorderThreshold && item.currentStock > item.reorderThreshold * 0.5
   );
 
   return (
-    <Card className="h-full">
+    <Card className="h-full min-h-[500px]">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
         <CardTitle className="flex items-center gap-2">
           <Bot className={`h-5 w-5 ${isProcessing ? 'text-accent animate-pulse' : 'text-primary'}`} />
           Autonomous Reordering Agent
         </CardTitle>
-        {isProcessing && (
-          <Badge variant="outline" className="text-accent border-accent">
-            Processing...
-          </Badge>
-        )}
+        <div className="flex items-center gap-2">
+          {isPaused && (
+            <Badge variant="outline" className="text-muted-foreground border-muted-foreground">
+              Paused
+            </Badge>
+          )}
+          {isProcessing && (
+            <Badge variant="outline" className="text-accent border-accent">
+              Processing...
+            </Badge>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={togglePause}
+            className="flex items-center gap-2"
+          >
+            {isPaused ? (
+              <>
+                <Play className="h-4 w-4" />
+                Resume
+              </>
+            ) : (
+              <>
+                <Pause className="h-4 w-4" />
+                Pause
+              </>
+            )}
+          </Button>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-6">
         
+        {/* Agent Summary */}
+        <div className="p-4 bg-muted/30 rounded-lg border">
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <div className="font-medium text-muted-foreground">Active Alerts</div>
+              <div className="text-2xl font-bold text-destructive">{criticalItems.length + lowStockItems.length}</div>
+            </div>
+            <div>
+              <div className="font-medium text-muted-foreground">Total Actions</div>
+              <div className="text-2xl font-bold text-primary">{actions?.length || 0}</div>
+            </div>
+          </div>
+          {isPaused && (
+            <div className="mt-3 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800">
+              ⚠️ Agent is paused. No new reordering decisions will be made until resumed.
+            </div>
+          )}
+        </div>
+
         {/* Inventory Status */}
         <div className="space-y-3">
           <h4 className="font-medium flex items-center gap-2">
@@ -163,7 +215,7 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
               No actions yet. Agent will activate when inventory thresholds are reached.
             </div>
           ) : (
-            <div className="space-y-2 max-h-48 overflow-y-auto">
+            <div className="space-y-2 max-h-80 overflow-y-auto">
               {actions.map((action, index) => (
                 <div 
                   key={action.id} 

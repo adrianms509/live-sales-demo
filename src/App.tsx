@@ -1,19 +1,21 @@
-import { Sale } from '@/lib/types';
-import { useKV } from '@/hooks/useKV';
-import { SalesStream } from '@/components/SalesStream';
-import { ReorderingAgent } from '@/components/ReorderingAgent';
-import { ChatAgent } from '@/components/ChatAgent';
-import { DashboardMetrics } from '@/components/DashboardMetrics';
-import { FabricIntegration } from '@/components/FabricIntegration';
-
-import { Badge } from '@/components/ui/badge';
+import { Sale } from './types';
+import { useKV } from './hooks/useKV';
+import { SalesStream } from './features/sales';
+import { DashboardMetrics } from './features/dashboard';
+import { EnhancedChatAgent } from './features/chat';
+import { ReorderingAgent } from './components/ReorderingAgent';
+import { Badge } from './components/ui/badge';
 import { Zap } from 'lucide-react';
-import { ensureDate } from '@/lib/utils';
-import hornbachLogo from '@/assets/images/hornbach.png';
+import { ensureDate } from './utils';
+import hornbachLogo from './assets/images/hornbach.png';
 
 function App() {
   const [sales, setSales] = useKV<Sale[]>('all-sales', []);
-  const [isStreaming, setIsStreaming] = useKV('is-streaming', false);
+  const [isStreaming, setIsStreaming] = useKV<boolean>('is-streaming', false);
+
+  // Ensure we have proper defaults
+  const currentSales = sales || [];
+  const streamingStatus = isStreaming || false;
 
   const handleNewSale = (newSale: Sale) => {
     // Ensure proper date serialization for KV storage
@@ -21,7 +23,7 @@ function App() {
       ...newSale,
       timestamp: ensureDate(newSale.timestamp).toISOString()
     };
-    setSales(currentSales => [serializedSale as Sale, ...currentSales.slice(0, 199)]); // Keep last 200 sales
+    setSales(currentSales => [serializedSale as Sale, ...(currentSales || [])]); // Add new sale to the beginning
   };
 
   const handleNewSales = (newSales: Sale[]) => {
@@ -30,17 +32,17 @@ function App() {
       ...sale,
       timestamp: ensureDate(sale.timestamp).toISOString()
     }));
-    setSales(currentSales => {
-      const combined = [...serializedSales as Sale[], ...currentSales];
-      const unique = combined.filter((sale, index, arr) => 
+        setSales(currentSales => {
+      const combined = [...serializedSales as Sale[], ...(currentSales || [])];
+      const unique = combined.filter((sale, index, arr) =>
         arr.findIndex(s => s.id === sale.id) === index
       );
-      return unique.slice(0, 199); // Keep last 200 sales
+      return unique; // Keep all unique sales
     });
   };
 
   const handleToggleStream = () => {
-    setIsStreaming(!isStreaming);
+    setIsStreaming(!streamingStatus);
   };
 
   const handleReset = () => {
@@ -67,10 +69,10 @@ function App() {
             <div className="flex items-center gap-3">
               <Badge variant="outline" className="flex items-center gap-1">
                 <Zap className="h-3 w-3" />
-                {isStreaming ? 'Live' : 'Paused'}
+                {streamingStatus ? 'Live' : 'Paused'}
               </Badge>
               <Badge variant="secondary">
-                {sales.length} Sales
+                {currentSales.length} Sales
               </Badge>
             </div>
           </div>
@@ -79,12 +81,11 @@ function App() {
 
       <main className="container mx-auto px-6 py-6">
         {/* Dashboard Metrics */}
-        <DashboardMetrics sales={sales} />
+        <DashboardMetrics sales={currentSales} />
 
-        {/* Fabric Integration */}
-        <div className="mb-6">
-          <FabricIntegration sales={sales} onNewSales={handleNewSales} />
-        </div>
+
+
+
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -92,21 +93,21 @@ function App() {
           <div className="lg:col-span-1">
             <SalesStream 
               onNewSale={handleNewSale}
-              isRunning={isStreaming}
+              isRunning={streamingStatus}
               onToggle={handleToggleStream}
               onReset={handleReset}
-              recentSales={sales}
+              recentSales={currentSales}
             />
           </div>
 
           {/* Reordering Agent */}
           <div className="lg:col-span-1">
-            <ReorderingAgent sales={sales} />
+            <ReorderingAgent sales={currentSales} />
           </div>
 
-          {/* Chat Agent */}
+          {/* Enhanced Chat Agent */}
           <div className="lg:col-span-1">
-            <ChatAgent sales={sales} />
+            <EnhancedChatAgent sales={currentSales} />
           </div>
         </div>
 
@@ -115,21 +116,21 @@ function App() {
           <h3 className="font-semibold mb-3">Demo Walkthrough</h3>
           <div className="grid md:grid-cols-3 gap-4 text-sm">
             <div>
-              <strong>1. Microsoft Fabric:</strong>
+              <strong>1. Live Sales Stream:</strong>
               <p className="text-muted-foreground mt-1">
-                Configure Event House connection for real-time KQL queries or use simulated data.
+                Real-time sales data flows from Microsoft Fabric Event House with authentic German retail products.
               </p>
             </div>
             <div>
-              <strong>2. Live Streaming:</strong>
+              <strong>2. Talk to Your Data:</strong>
               <p className="text-muted-foreground mt-1">
-                Stream sales from Fabric or simulation. Autonomous agents respond to live data.
+                Ask natural language questions about trends, performance, and insights from your live data.
               </p>
             </div>
             <div>
-              <strong>3. Data Export:</strong>
+              <strong>3. Autonomous Agents:</strong>
               <p className="text-muted-foreground mt-1">
-                Export sales data to OneLake for batch analytics and advanced processing.
+                Intelligent agents monitor inventory and respond to live data patterns automatically.
               </p>
             </div>
           </div>

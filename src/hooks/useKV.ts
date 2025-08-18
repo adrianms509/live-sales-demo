@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
  * Custom hook for key-value storage using localStorage
  * Replaces @github/spark useKV hook functionality
  */
-export function useKV<T>(key: string, defaultValue?: T): [T | undefined, (value: T | undefined) => void] {
+export function useKV<T>(key: string, defaultValue?: T): [T | undefined, (value: T | undefined | ((prev: T | undefined) => T | undefined)) => void] {
   const [storedValue, setStoredValue] = useState<T | undefined>(() => {
     try {
       const item = localStorage.getItem(key);
@@ -15,18 +15,19 @@ export function useKV<T>(key: string, defaultValue?: T): [T | undefined, (value:
     }
   });
 
-  const setValue = useCallback((value: T | undefined) => {
+  const setValue = useCallback((value: T | undefined | ((prev: T | undefined) => T | undefined)) => {
     try {
-      setStoredValue(value);
-      if (value === undefined) {
+      const newValue = typeof value === 'function' ? (value as Function)(storedValue) : value;
+      setStoredValue(newValue);
+      if (newValue === undefined) {
         localStorage.removeItem(key);
       } else {
-        localStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem(key, JSON.stringify(newValue));
       }
     } catch (error) {
       console.warn(`Error setting localStorage key "${key}":`, error);
     }
-  }, [key]);
+  }, [key, storedValue]);
 
   // Sync with localStorage changes from other tabs
   useEffect(() => {

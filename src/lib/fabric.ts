@@ -1,9 +1,9 @@
-import { Sale, HORNBACH_PRODUCTS, STORES } from './types';
+import { Sale } from './types';
+import { getConfiguration, getProxyEndpoint } from './config';
 
 export interface FabricConfig {
   endpoint: string;
   database: string;
-  accessToken?: string;
   isEnabled: boolean;
 }
 
@@ -16,96 +16,129 @@ export interface KQLQuery {
 export const SAMPLE_KQL_QUERIES = {
   // Real-time sales stream
   liveStream: `
-    SalesEvents
-    | where TimeGenerated >= ago(1h)
+    SalesStream
+    | extend Store = case(
+        StoreId == "HB-HAM", "Hamburg",
+        StoreId == "HB-MUC", "München", 
+        StoreId == "HB-BER", "Berlin",
+        StoreId == "HB-KOL", "Köln",
+        StoreId == "HB-STU", "Stuttgart",
+        StoreId == "HB-DUS", "Düsseldorf",
+        StoreId
+    )
     | project 
-        Id = tostring(SaleId),
+        Id = TransactionId,
         Timestamp = TimeGenerated,
         Product = ProductName,
-        Category = ProductCategory,
-        Quantity = SaleQuantity,
+        Category = Category,
+        Quantity = Quantity,
         Price = UnitPrice,
-        Store = StoreName,
-        Total = SaleQuantity * UnitPrice
+        Store = Store,
+        Total = TotalAmount
     | order by Timestamp desc
     | limit 100
   `,
   
   // Inventory levels
   inventory: `
-    InventoryEvents
-    | where TimeGenerated >= ago(1h)
-    | summarize CurrentStock = max(StockLevel) by ProductName, Category
-    | join kind=inner (
-        ProductMaster
-        | project ProductName, ReorderThreshold = MinStock, ReorderQuantity = OrderQuantity
+    ProductMaster
+    | join kind=leftouter (
+        SalesStream
+        | where TimeGenerated >= ago(24h)
+        | summarize DailySales = sum(Quantity) by ProductName
     ) on ProductName
+    | extend 
+        SoldToday = iif(isempty(DailySales), 0, DailySales)
+    | extend
+        DaysOfStock = iif(SoldToday > 0, todouble(CurrentStock) / todouble(SoldToday), 999.0)
+    | extend
+        Status = case(
+            CurrentStock <= MinStock, "🔴 CRITICAL",
+            DaysOfStock <= 3.0, "🟡 WARNING", 
+            "🟢 OK"
+        )
     | project 
         Product = ProductName,
         Category,
         CurrentStock,
-        ReorderThreshold,
-        ReorderQuantity
+        ReorderThreshold = MinStock,
+        ReorderQuantity = MaxStock,
+        Status
   `,
   
   // Recent sales for specific timeframe
   recentSales: (minutes: number = 15) => `
-    SalesEvents
-    | where TimeGenerated >= ago(${minutes}m)
+    SalesStream
+    | extend Store = case(
+        StoreId == "HB-HAM", "Hamburg",
+        StoreId == "HB-MUC", "München", 
+        StoreId == "HB-BER", "Berlin",
+        StoreId == "HB-KOL", "Köln",
+        StoreId == "HB-STU", "Stuttgart",
+        StoreId == "HB-DUS", "Düsseldorf",
+        StoreId
+    )
     | project 
-        Id = tostring(SaleId),
+        Id = TransactionId,
         Timestamp = TimeGenerated,
         Product = ProductName,
-        Category = ProductCategory,
-        Quantity = SaleQuantity,
+        Category = Category,
+        Quantity = Quantity,
         Price = UnitPrice,
-        Store = StoreName,
-        Total = SaleQuantity * UnitPrice
+        Store = Store,
+        Total = TotalAmount
     | order by Timestamp desc
+    | limit 50
   `
 };
 
 export class FabricService {
   private config: FabricConfig;
-  private isSimulated: boolean = true;
 
   constructor(config: FabricConfig) {
-    this.config = config;
-    this.isSimulated = !config.isEnabled || !config.endpoint;
+    // Use provided config or fall back to defaults
+    this.config = {
+      endpoint: config.endpoint || DEFAULT_FABRIC_CONFIG.endpoint,
+      database: config.database || DEFAULT_FABRIC_CONFIG.database,
+      isEnabled: config.isEnabled !== undefined ? config.isEnabled : DEFAULT_FABRIC_CONFIG.isEnabled
+    };
   }
 
   /**
    * Execute KQL query against Fabric Event House
    */
   async executeKQLQuery(query: string): Promise<any[]> {
-    if (this.isSimulated) {
-      return this.simulateKQLResponse(query);
+    if (!this.config.endpoint) {
+      throw new Error('Fabric configuration is incomplete. Please check your environment variables.');
     }
 
     try {
-      const response = await fetch(`${this.config.endpoint}/v1/rest/query`, {
+      // Use proxy endpoint to avoid CORS issues
+      const proxyEndpoint = getProxyEndpoint();
+      const response = await fetch(`${proxyEndpoint}/api/fabric/query`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.config.accessToken}`,
-          'Accept': 'application/json'
         },
         body: JSON.stringify({
-          db: this.config.database,
-          csl: query
-        })
+          query,
+          endpoint: this.config.endpoint,
+          database: this.config.database
+        }),
       });
 
       if (!response.ok) {
-        throw new Error(`Fabric query failed: ${response.statusText}`);
+        const errorData = await response.json();
+        throw new Error(`Fabric API Error: ${response.status} - ${JSON.stringify(errorData)}`);
       }
 
       const data = await response.json();
       return this.parseFabricResponse(data);
-    } catch (error) {
-      console.warn('Fabric query failed, falling back to simulation:', error);
-      this.isSimulated = true;
-      return this.simulateKQLResponse(query);
+    } catch (error: any) {
+      console.error('Fabric query failed:', error);
+      // Normalize error message for UI, include HTTP details when available
+      const message = error?.message || 'Unknown error';
+      throw new Error(`Fabric query failed: ${message}`);
     }
   }
 
@@ -134,10 +167,10 @@ export class FabricService {
   }
 
   /**
-   * Check if service is using real Fabric connection or simulation
+   * Check if service is connected to Fabric
    */
-  isUsingSimulation(): boolean {
-    return this.isSimulated;
+  isConnected(): boolean {
+    return !!(this.config.endpoint && this.config.isEnabled);
   }
 
   /**
@@ -145,7 +178,6 @@ export class FabricService {
    */
   updateConfig(config: Partial<FabricConfig>) {
     this.config = { ...this.config, ...config };
-    this.isSimulated = !this.config.isEnabled || !this.config.endpoint;
   }
 
   /**
@@ -171,61 +203,6 @@ export class FabricService {
   }
 
   /**
-   * Simulate KQL response for demo purposes
-   */
-  private simulateKQLResponse(query: string): any[] {
-    // Generate simulated data based on query type
-    if (query.includes('SalesEvents')) {
-      return this.generateSimulatedSales(10);
-    }
-    if (query.includes('InventoryEvents')) {
-      return this.generateSimulatedInventory();
-    }
-    return [];
-  }
-
-  /**
-   * Generate simulated sales data
-   */
-  private generateSimulatedSales(count: number): any[] {
-    const sales = [];
-    const now = new Date();
-    
-    for (let i = 0; i < count; i++) {
-      const product = HORNBACH_PRODUCTS[Math.floor(Math.random() * HORNBACH_PRODUCTS.length)];
-      const quantity = Math.floor(Math.random() * 5) + 1;
-      const store = STORES[Math.floor(Math.random() * STORES.length)];
-      const timestamp = new Date(now.getTime() - (i * 30000)); // 30 seconds apart
-      
-      sales.push({
-        Id: `${Date.now()}-${i}`,
-        Timestamp: timestamp.toISOString(),
-        Product: product.name,
-        Category: product.category,
-        Quantity: quantity,
-        Price: product.price,
-        Store: store,
-        Total: quantity * product.price
-      });
-    }
-    
-    return sales;
-  }
-
-  /**
-   * Generate simulated inventory data
-   */
-  private generateSimulatedInventory(): any[] {
-    return HORNBACH_PRODUCTS.map(product => ({
-      Product: product.name,
-      Category: product.category,
-      CurrentStock: product.stock,
-      ReorderThreshold: product.threshold,
-      ReorderQuantity: Math.floor(product.threshold * 2.5)
-    }));
-  }
-
-  /**
    * Map Fabric query result to Sale interface
    */
   private mapToSale(row: any): Sale {
@@ -242,70 +219,26 @@ export class FabricService {
   }
 }
 
-// Default configuration for demo
-export const DEFAULT_FABRIC_CONFIG: FabricConfig = {
-  endpoint: '',
-  database: 'HornbachPOS',
-  accessToken: '',
-  isEnabled: false
-};
+// Default configuration for Hornbach demo
+export const DEFAULT_FABRIC_CONFIG: FabricConfig = (() => {
+  const config = getConfiguration();
+  return {
+    endpoint: config.fabric.endpoint,
+    database: config.fabric.database,
+    isEnabled: true
+  };
+})();
 
-// Singleton instance
+// Singleton instance - always use Fabric
 let fabricService: FabricService | null = null;
 
-export function getFabricService(config?: FabricConfig): FabricService {
+export function getFabricService(config?: Partial<FabricConfig>): FabricService {
   if (!fabricService) {
-    fabricService = new FabricService(config || DEFAULT_FABRIC_CONFIG);
+    const finalConfig = {
+      ...DEFAULT_FABRIC_CONFIG,
+      ...config
+    };
+    fabricService = new FabricService(finalConfig);
   }
   return fabricService;
-}
-
-/**
- * Sample OneLake integration for batch data processing
- */
-export class OneLakeService {
-  private config: {
-    accountName: string;
-    containerName: string;
-    accessToken?: string;
-  };
-
-  constructor(config: { accountName: string; containerName: string; accessToken?: string }) {
-    this.config = config;
-  }
-
-  /**
-   * Export sales data to OneLake as CSV
-   */
-  async exportSalesToCSV(sales: Sale[]): Promise<string> {
-    const headers = ['Id', 'Timestamp', 'Product', 'Category', 'Quantity', 'Price', 'Store', 'Total'];
-    const csvRows = [
-      headers.join(','),
-      ...sales.map(sale => [
-        sale.id,
-        typeof sale.timestamp === 'string' ? sale.timestamp : sale.timestamp.toISOString(),
-        `"${sale.product}"`,
-        sale.category,
-        sale.quantity,
-        sale.price,
-        `"${sale.store}"`,
-        sale.total
-      ].join(','))
-    ];
-    
-    return csvRows.join('\n');
-  }
-
-  /**
-   * Simulate uploading to OneLake
-   */
-  async uploadToOneLake(csvData: string, fileName: string): Promise<{ success: boolean; url?: string }> {
-    // In a real implementation, this would upload to OneLake
-    console.log(`Simulating upload of ${fileName} to OneLake:`, csvData.slice(0, 200) + '...');
-    
-    return {
-      success: true,
-      url: `https://${this.config.accountName}.dfs.core.windows.net/${this.config.containerName}/${fileName}`
-    };
-  }
 }
