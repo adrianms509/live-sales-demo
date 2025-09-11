@@ -1,8 +1,10 @@
-# Hornbach Live Sales Demo
+# 🏪 Hornbach Real-Time Sales Dashboard
 
-A real-time POS streaming demonstration featuring AI-powered autonomous agents and Microsoft Fabric integration. This project showcases the transformation from traditional "next-day" data analytics to instant, real-time business intelligence.
+A modern, enterprise-grade real-time sales dashboard showcasing AI-powered analytics and Microsoft Fabric integration. Experience the transformation from traditional "next-day" reporting to instant, real-time business intelligence.
 
 ![Demo Preview](src/assets/images/hornbach_logo.png)
+
+> **💡 For detailed project structure and architecture information, see [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md)**
 
 ## 🎯 Overview
 

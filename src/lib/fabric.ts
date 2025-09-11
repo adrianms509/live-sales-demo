@@ -1,5 +1,6 @@
 import { Sale } from './types';
 import { getConfiguration, getProxyEndpoint } from './config';
+import { STORE_CODES } from '../constants';
 
 export interface FabricConfig {
   endpoint: string;
@@ -36,12 +37,11 @@ export const SAMPLE_KQL_QUERIES = {
         Store = Store,
         Total = TotalAmount
     | order by Timestamp desc
-    | limit 100
   `,
   
   // Inventory levels
   inventory: `
-    ProductMaster
+    Inventory
     | join kind=leftouter (
         SalesStream
         | where TimeGenerated >= ago(24h)
@@ -94,6 +94,17 @@ export const SAMPLE_KQL_QUERIES = {
 
 export class FabricService {
   private config: FabricConfig;
+  // In-memory queue for inventory adjustments to reduce ingest rate
+  private inventoryAdjustQueue: Array<{
+    AdjustmentId?: string;
+    Timestamp: string;
+    ProductName: string;
+    StoreId: string;
+    DeltaQuantity: number;
+  }> = [];
+  private inventoryFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly INVENTORY_FLUSH_INTERVAL_MS = 1000; // 1s
+  private readonly INVENTORY_FLUSH_BATCH_SIZE = 20;    // up to 20 rows per call
 
   constructor(config: FabricConfig) {
     // Use provided config or fall back to defaults
@@ -143,6 +154,236 @@ export class FabricService {
   }
 
   /**
+   * Record an inventory adjustment into Fabric (negative delta for sales)
+   * This posts a single row to the proxy ingestion endpoint.
+   */
+  // Track processed adjustments to prevent duplicates
+  private processedAdjustments = new Set<string>();
+
+  async recordInventoryAdjustment(params: {
+    productCode?: string;
+    productName: string;
+    store: string; // can be store name (e.g., "Köln") or code (e.g., "HB-KOL")
+    deltaQuantity: number; // negative to decrement
+    timestamp: string; // ISO string
+    adjustmentId?: string; // optional idempotency key (e.g., sale id)
+  }): Promise<void> {
+    const { productCode, productName, store, deltaQuantity, timestamp, adjustmentId } = params;
+
+    // Create deduplication key
+    const dedupeKey = adjustmentId || `${productName}-${store}-${timestamp}-${deltaQuantity}`;
+    
+    // Check if already processed
+    if (this.processedAdjustments.has(dedupeKey)) {
+      console.log('🔄 Skipping duplicate inventory adjustment:', dedupeKey);
+      return;
+    }
+    
+    // Mark as processed
+    this.processedAdjustments.add(dedupeKey);
+    
+    // Clean up old entries (keep last 1000 to prevent memory leak)
+    if (this.processedAdjustments.size > 1000) {
+      const entries = Array.from(this.processedAdjustments);
+      this.processedAdjustments.clear();
+      entries.slice(-500).forEach(key => this.processedAdjustments.add(key));
+    }
+
+    console.log('📝 Recording inventory adjustment:', { 
+      adjustmentId: dedupeKey, 
+      productName, 
+      store, 
+      deltaQuantity,
+      queueLength: this.inventoryAdjustQueue.length 
+    });
+
+    // Map store name to code if needed
+    const nameToCode = new Map<string, string>(
+      Object.entries(STORE_CODES).map(([code, name]) => [name, code])
+    );
+    const storeId = nameToCode.get(store) || store; // if already a code, keep as-is
+
+    // Enqueue and schedule flush
+    this.inventoryAdjustQueue.push({
+      AdjustmentId: dedupeKey,
+      Timestamp: timestamp,
+      StoreId: storeId,
+      ProductCode: productCode || '', // Add ProductCode field
+      ProductName: productName,
+      DeltaQuantity: Number(deltaQuantity)
+    });
+
+    if (!this.inventoryFlushTimer) {
+      this.inventoryFlushTimer = setTimeout(() => this.flushInventoryAdjustments(), this.INVENTORY_FLUSH_INTERVAL_MS);
+    }
+
+    if (this.inventoryAdjustQueue.length >= this.INVENTORY_FLUSH_BATCH_SIZE) {
+      // Fire and replace timer to avoid stacking
+      if (this.inventoryFlushTimer) {
+        clearTimeout(this.inventoryFlushTimer);
+        this.inventoryFlushTimer = null;
+      }
+      this.flushInventoryAdjustments();
+    }
+  }
+
+  private async flushInventoryAdjustments(retryAttempt: number = 0): Promise<void> {
+    if (this.inventoryAdjustQueue.length === 0) {
+      this.inventoryFlushTimer = null;
+      return;
+    }
+    
+    const proxyEndpoint = getProxyEndpoint();
+    const batch = this.inventoryAdjustQueue.splice(0, this.INVENTORY_FLUSH_BATCH_SIZE);
+    
+    console.log(`📤 Flushing ${batch.length} inventory adjustments (attempt ${retryAttempt + 1})`);
+    console.log('📋 Batch details:', batch.map(r => ({ id: r.AdjustmentId, product: r.ProductName, delta: r.DeltaQuantity })));
+    
+    const body: any = {
+      table: 'InventoryAdjustments',
+      rows: batch.map(r => ({
+        AdjustmentId: r.AdjustmentId,
+        Timestamp: r.Timestamp,
+        StoreId: r.StoreId,
+        ProductCode: r.ProductCode || '', // Match expected column order
+        ProductName: r.ProductName,
+        DeltaQuantity: r.DeltaQuantity
+      })),
+      endpoint: this.config.endpoint,
+      database: this.config.database
+    };
+
+    let shouldRequeue = false;
+    let batchToRequeue = batch;
+
+    try {
+      const response = await fetch(`${proxyEndpoint}/api/fabric/ingest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const text = await response.text();
+      
+      if (!response.ok) {
+        console.error('❌ Fabric ingest failed:', response.status, response.statusText, text?.slice(0, 500));
+        
+        // Only retry on specific error codes and within retry limit
+        if ((response.status === 429 || response.status >= 500) && retryAttempt < 3) {
+          console.warn(`⚠️ Ingest failed (${response.status}). Will retry batch with backoff...`, { retryAttempt: retryAttempt + 1 });
+          shouldRequeue = true;
+        } else {
+          console.error(`❌ Giving up on batch after ${retryAttempt + 1} attempts. Status: ${response.status}`);
+          // Remove from processed set so they can be retried later if needed
+          batch.forEach(r => this.processedAdjustments.delete(r.AdjustmentId));
+        }
+      } else {
+        console.log(`✅ Successfully ingested ${batch.length} inventory adjustment(s) on attempt ${retryAttempt + 1}`);
+        // Success - don't requeue
+        shouldRequeue = false;
+      }
+    } catch (e) {
+      console.warn('❌ Network error during inventory adjustment flush:', (e as Error).message);
+      
+      // Only requeue on network errors within retry limit
+      if (retryAttempt < 3) {
+        console.warn(`⚠️ Will retry batch due to network error (attempt ${retryAttempt + 1})`);
+        shouldRequeue = true;
+      } else {
+        console.error(`❌ Giving up on batch after ${retryAttempt + 1} network error attempts`);
+        // Remove from processed set so they can be retried later if needed
+        batch.forEach(r => this.processedAdjustments.delete(r.AdjustmentId));
+      }
+    }
+
+    // Handle requeue with backoff
+    if (shouldRequeue) {
+      const backoffMs = Math.min(10000, 1000 * Math.pow(2, retryAttempt));
+      console.log(`🔄 Requeuing ${batchToRequeue.length} adjustments with ${backoffMs}ms backoff`);
+      
+      // Put the batch back at the front (but don't add to processed set again)
+      this.inventoryAdjustQueue = batchToRequeue.concat(this.inventoryAdjustQueue);
+          setTimeout(() => this.flushInventoryAdjustments(retryAttempt + 1), backoffMs);
+          return;
+        }
+
+      // Schedule next flush if there are remaining items
+      if (this.inventoryAdjustQueue.length > 0) {
+      console.log(`📋 ${this.inventoryAdjustQueue.length} adjustments remaining in queue`);
+        if (this.inventoryFlushTimer) clearTimeout(this.inventoryFlushTimer);
+        this.inventoryFlushTimer = setTimeout(() => this.flushInventoryAdjustments(), this.INVENTORY_FLUSH_INTERVAL_MS);
+      } else {
+        this.inventoryFlushTimer = null;
+      console.log('✅ Inventory adjustment queue is empty');
+    }
+  }
+
+  /**
+   * Force-flush pending inventory adjustments (best-effort).
+   */
+  async flushInventoryAdjustmentsNow(): Promise<void> {
+    // Trigger immediate flush without waiting for timer
+    if (this.inventoryFlushTimer) {
+      clearTimeout(this.inventoryFlushTimer);
+      this.inventoryFlushTimer = null;
+    }
+    await this.flushInventoryAdjustments(0);
+  }
+
+  /** Clear all rows from InventoryAdjustments (proxy-protected) */
+  async clearInventoryAdjustments(): Promise<boolean> {
+    try {
+      console.log('🧹 Starting clearInventoryAdjustments...');
+      // Flush any pending adjustments first
+      await this.flushInventoryAdjustmentsNow();
+      console.log('✅ Flushed pending adjustments');
+      
+      const proxyEndpoint = getProxyEndpoint();
+      const response = await fetch(`${proxyEndpoint}/api/fabric/clear`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          table: 'InventoryAdjustments',
+          endpoint: this.config.endpoint,
+          database: this.config.database
+        })
+      });
+      
+      const responseText = await response.text();
+      console.log('🧹 Clear response:', response.status, responseText);
+      
+      if (!response.ok) {
+        console.error('❌ Clear failed:', response.status, responseText);
+        return false;
+      }
+      
+      // Drain the local queue and cache after server clear
+      this.inventoryAdjustQueue = [];
+      this.processedAdjustments.clear();
+      if (this.inventoryFlushTimer) {
+        clearTimeout(this.inventoryFlushTimer);
+        this.inventoryFlushTimer = null;
+      }
+      console.log('✅ Clear successful - cleared queue, cache, and timer');
+      return true;
+    } catch (error) {
+      console.error('❌ Clear error:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Debug method to check current state
+   */
+  getInventoryAdjustmentStats() {
+    return {
+      queueLength: this.inventoryAdjustQueue.length,
+      processedCount: this.processedAdjustments.size,
+      hasFlushTimer: !!this.inventoryFlushTimer,
+      recentProcessed: Array.from(this.processedAdjustments).slice(-10)
+    };
+  }
+
+  /**
    * Stream live sales data from Fabric Event House
    */
   async streamLiveSales(): Promise<Sale[]> {
@@ -160,10 +401,91 @@ export class FabricService {
   }
 
   /**
+   * Get sales strictly after a given timestamp (ISO string)
+   */
+  async getSalesSince(sinceTimestampIso: string, maxRows: number = 200): Promise<Sale[]> {
+    const query = `
+      SalesStream
+      | where TimeGenerated > datetime('${sinceTimestampIso}')
+      | project 
+          Id = TransactionId,
+          Timestamp = TimeGenerated,
+          ProductCode = ProductCode,
+          Product = ProductName,
+          Category = Category,
+          Quantity = Quantity,
+          Price = UnitPrice,
+          StoreId = StoreId,
+          Total = TotalAmount
+      | order by Timestamp asc
+      | limit ${maxRows}
+    `;
+    const results = await this.executeKQLQuery(query);
+    return results.map(row => this.mapToSale(row));
+  }
+
+  /**
    * Execute custom KQL query
    */
   async executeCustomQuery(kql: string): Promise<any[]> {
     return this.executeKQLQuery(kql);
+  }
+
+  /**
+   * Get ALL sales data from SalesStream table
+   */
+  async getAllSalesData(): Promise<Sale[]> {
+    // First, let's check what's actually in the SalesStream table
+    const countQuery = `SalesStream | count`;
+    const countResult = await this.executeKQLQuery(countQuery);
+    console.log('🔍 Total records in SalesStream table:', countResult);
+
+    // Check table schema
+    const schemaQuery = `SalesStream | getschema | project ColumnName, DataType`;
+    const schemaResult = await this.executeKQLQuery(schemaQuery);
+    console.log('🔍 SalesStream table schema:', schemaResult);
+
+    // Get sample data to see what's available
+    const sampleQuery = `SalesStream | take 5`;
+    const sampleResult = await this.executeKQLQuery(sampleQuery);
+    console.log('🔍 Sample SalesStream data:', sampleResult);
+
+    // Get ALL data from SalesStream table without any limits
+    const query = `
+      SalesStream
+      | extend Store = case(
+          StoreId == "HB-HAM", "Hamburg",
+          StoreId == "HB-MUC", "München", 
+          StoreId == "HB-BER", "Berlin",
+          StoreId == "HB-KOL", "Köln",
+          StoreId == "HB-STU", "Stuttgart",
+          StoreId == "HB-DUS", "Düsseldorf",
+          StoreId
+      )
+      | project 
+          Id = TransactionId,
+          Timestamp = TimeGenerated,
+          Product = ProductName,
+          Category = Category,
+          Quantity = Quantity,
+          Price = UnitPrice,
+          Store = Store,
+          Total = TotalAmount
+      | order by Timestamp asc
+    `;
+    
+    const results = await this.executeKQLQuery(query);
+    console.log('🔍 ALL Sales from Fabric:', results.length, 'total records');
+    
+    // Show breakdown by product
+    const products = results.reduce((acc, row) => {
+      const product = row.Product || row.ProductName || 'Unknown';
+      acc[product] = (acc[product] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    console.log('🔍 Products breakdown:', products);
+    
+    return results.map(row => this.mapToSale(row));
   }
 
   /**
@@ -241,4 +563,14 @@ export function getFabricService(config?: Partial<FabricConfig>): FabricService 
     fabricService = new FabricService(finalConfig);
   }
   return fabricService;
+}
+
+// Add debug helper to global scope for console debugging
+if (typeof window !== 'undefined') {
+  (window as any).debugInventoryAdjustments = () => {
+    const service = getFabricService();
+    const stats = service.getInventoryAdjustmentStats();
+    console.log('🔍 Inventory Adjustment Debug Stats:', stats);
+    return stats;
+  };
 }

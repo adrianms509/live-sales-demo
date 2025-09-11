@@ -13,7 +13,10 @@ export function DataViewer() {
   const loadAllKeys = async () => {
     setIsLoading(true);
     try {
-      const keys = await spark.kv.keys();
+      const keys = Object.keys(localStorage).filter(key => 
+        key.startsWith('kv-') || 
+        ['all-sales', 'is-streaming', 'inventory', 'agent-actions'].includes(key)
+      );
       setAllKeys(keys);
     } catch (error) {
       console.error('Error loading keys:', error);
@@ -25,7 +28,8 @@ export function DataViewer() {
   const viewKeyData = async (key: string) => {
     setIsLoading(true);
     try {
-      const data = await spark.kv.get(key);
+      const rawData = localStorage.getItem(key);
+      const data = rawData ? JSON.parse(rawData) : null;
       setSelectedKey(key);
       setKeyData(data);
     } catch (error) {
@@ -40,7 +44,7 @@ export function DataViewer() {
     if (!confirm(`Delete key "${key}"? This cannot be undone.`)) return;
     
     try {
-      await spark.kv.delete(key);
+      localStorage.removeItem(key);
       setAllKeys(keys => keys.filter(k => k !== key));
       if (selectedKey === key) {
         setSelectedKey(null);

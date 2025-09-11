@@ -22,6 +22,11 @@ export const STORE_CODES = {
   'HB-DUS': STORES.DUESSELDORF,
 } as const;
 
+// Inverse mapping helper for code -> name and name -> code use cases
+export const STORE_NAME_TO_CODE: Record<string, string> = Object.fromEntries(
+  Object.entries(STORE_CODES).map(([code, name]) => [name, code])
+);
+
 // Product categories
 export const CATEGORIES = {
   TOOLS: 'Werkzeuge',
@@ -30,25 +35,15 @@ export const CATEGORIES = {
   ELECTRICAL: 'Elektro',
 } as const;
 
-// Demo products for simulation
-export const DEMO_PRODUCTS = [
-  'Bosch Akkuschrauber PSR 18',
-  'Holzschrauben 4x40mm (100 Stk)',
-  'Dispersionsfarbe weiß 10L',
-  'Kabeltrommel 25m',
-  'Makita Schlagbohrmaschine',
-  'Spax Universalschrauben',
-  'Gipskartonplatten 12.5mm',
-  'Isolierband schwarz',
-  'Hammer 500g',
-  'Maßband 5m',
-] as const;
+// Demo products removed - now using live data from Fabric
 
 // Timing constants
 export const TIMING = {
-  SALES_STREAM_INTERVAL: 500, // ms between sales in demo
-  INITIAL_LOAD_DELAY: 500,    // ms between initial sales loading
-  TREND_WINDOW_SIZE: 10,      // number of sales for trend calculation
+  SALES_STREAM_INTERVAL: 2500, // ms between sales in demo (slower stream)
+  INITIAL_LOAD_DELAY: 400,     // ms between initial sales loading (faster for better UX)
+  TREND_WINDOW_SIZE: 10,       // number of sales for trend calculation
+  UI_UPDATE_DELAY: 150,        // ms delay for UI updates
+  EMPTY_BACKOFF_MS: 10000,     // backoff when polling returns no data repeatedly
 } as const;
 
 // UI constants

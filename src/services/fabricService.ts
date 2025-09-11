@@ -34,7 +34,6 @@ export const KQL_QUERIES = {
         Store = Store,
         Total = TotalAmount
     | order by Timestamp desc
-    | limit 100
   `,
   
   inventory: `
@@ -131,6 +130,70 @@ export class FabricService {
 
   async streamLiveSales(): Promise<Sale[]> {
     const results = await this.executeKQLQuery(KQL_QUERIES.liveStream);
+    console.log('🔍 Raw Fabric results count:', results.length);
+    console.log('🔍 First few results:', results.slice(0, 3));
+    
+    const mappedSales = results.map(row => {
+      const mapped = this.mapToSale(row);
+      console.log('🔍 Mapped sale:', mapped.product, 'from', mapped.store);
+      return mapped;
+    });
+    
+    console.log('🔍 Total mapped sales:', mappedSales.length);
+    return mappedSales;
+  }
+
+  async getAllSalesData(): Promise<Sale[]> {
+    // First, let's check what's actually in the SalesStream table
+    const countQuery = `SalesStream | count`;
+    const countResult = await this.executeKQLQuery(countQuery);
+    console.log('🔍 Total records in SalesStream table:', countResult);
+
+    // Check table schema
+    const schemaQuery = `SalesStream | getschema | project ColumnName, DataType`;
+    const schemaResult = await this.executeKQLQuery(schemaQuery);
+    console.log('🔍 SalesStream table schema:', schemaResult);
+
+    // Get sample data to see what's available
+    const sampleQuery = `SalesStream | take 5`;
+    const sampleResult = await this.executeKQLQuery(sampleQuery);
+    console.log('🔍 Sample SalesStream data:', sampleResult);
+
+    // Get ALL data from SalesStream table without any limits
+    const query = `
+      SalesStream
+      | extend Store = case(
+          StoreId == "HB-HAM", "${STORE_CODES['HB-HAM']}",
+          StoreId == "HB-MUC", "${STORE_CODES['HB-MUC']}", 
+          StoreId == "HB-BER", "${STORE_CODES['HB-BER']}",
+          StoreId == "HB-KOL", "${STORE_CODES['HB-KOL']}",
+          StoreId == "HB-STU", "${STORE_CODES['HB-STU']}",
+          StoreId == "HB-DUS", "${STORE_CODES['HB-DUS']}",
+          StoreId
+      )
+      | project 
+          Id = TransactionId,
+          Timestamp = TimeGenerated,
+          Product = ProductName,
+          Category = Category,
+          Quantity = Quantity,
+          Price = UnitPrice,
+          Store = Store,
+          Total = TotalAmount
+      | order by Timestamp asc
+    `;
+    
+    const results = await this.executeKQLQuery(query);
+    console.log('🔍 ALL Sales from Fabric:', results.length, 'total records');
+    
+    // Show breakdown by product
+    const products = results.reduce((acc, row) => {
+      const product = row.Product || row.ProductName || 'Unknown';
+      acc[product] = (acc[product] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    console.log('🔍 Products breakdown:', products);
+    
     return results.map(row => this.mapToSale(row));
   }
 
@@ -153,19 +216,28 @@ export class FabricService {
   }
 
   private parseFabricResponse(data: any): any[] {
+    console.log('🔍 Raw Fabric response:', JSON.stringify(data, null, 2));
+    
     if (data.Tables && data.Tables.length > 0) {
       const table = data.Tables[0];
       const columns = table.Columns || [];
       const rows = table.Rows || [];
+      
+      console.log('🔍 Fabric columns:', columns.map(c => c.ColumnName));
+      console.log('🔍 Fabric rows count:', rows.length);
 
-      return rows.map((row: any[]) => {
+      const parsed = rows.map((row: any[]) => {
         const obj: any = {};
         columns.forEach((col: any, index: number) => {
           obj[col.ColumnName] = row[index];
         });
         return obj;
       });
+      
+      console.log('🔍 Parsed objects:', parsed);
+      return parsed;
     }
+    console.log('🔍 No data tables found in response');
     return [];
   }
 

@@ -39,23 +39,8 @@ export interface ProductPerformance {
   unitsSold: number;
 }
 
-// Configuration types
-export interface AppConfiguration {
-  fabric: FabricConfiguration;
-  demo: DemoConfiguration;
-}
-
-export interface FabricConfiguration {
-  endpoint: string;
-  database: string;
-  isEnabled: boolean;
-}
-
-export interface DemoConfiguration {
-  salesInterval: number;
-  initialLoadDelay: number;
-  maxVisibleSales: number;
-}
+// Re-export configuration types from lib/config
+export type { AppConfig } from '../lib/config';
 
 // Component prop types
 export interface SalesStreamProps {

@@ -4,11 +4,24 @@
  */
 
 import { Sale } from '../types';
-import { DEMO_PRODUCTS, CATEGORIES, STORES } from '../constants';
+import { CATEGORIES, STORES } from '../constants';
 import { generateSaleId } from '../utils';
 
 export class SalesSimulationService {
-  private readonly products = Object.values(DEMO_PRODUCTS);
+  // Fallback products for simulation (when Fabric is not available)
+  private readonly products = [
+    'Bosch Akkuschrauber PSR 18',
+    'Holzschrauben 4x40mm (100 Stk)',
+    'Dispersionsfarbe weiß 10L',
+    'Kabeltrommel 25m',
+    'Makita Schlagbohrmaschine',
+    'Spax Universalschrauben',
+    'Gipskartonplatten 12.5mm',
+    'Isolierband schwarz',
+    'Hammer 500g',
+    'Maßband 5m'
+  ];
+  
   private readonly categories = Object.values(CATEGORIES);
   private readonly stores = Object.values(STORES);
 

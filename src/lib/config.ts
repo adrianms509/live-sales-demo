@@ -1,12 +1,13 @@
 /**
- * Production Configuration Service
+ * Application Configuration Service
  * Centralized configuration management with validation and error handling
  */
 
-interface AppConfig {
+export interface AppConfig {
   fabric: {
     endpoint: string;
     database: string;
+    isEnabled: boolean;
   };
   app: {
     name: string;
@@ -15,6 +16,11 @@ interface AppConfig {
   proxy: {
     port: number;
     frontendUrl: string;
+  };
+  demo: {
+    salesInterval: number;
+    initialLoadDelay: number;
+    maxVisibleSales: number;
   };
 }
 
@@ -49,6 +55,7 @@ export function getConfiguration(): AppConfig {
     fabric: {
       endpoint: fabricEndpoint,
       database: fabricDatabase,
+      isEnabled: true,
     },
     app: {
       name: import.meta.env.VITE_APP_NAME || 'Hornbach Real-Time Sales Dashboard',
@@ -57,6 +64,11 @@ export function getConfiguration(): AppConfig {
     proxy: {
       port: parseInt(import.meta.env.PROXY_PORT || '3001'),
       frontendUrl: import.meta.env.FRONTEND_URL || 'http://localhost:5173',
+    },
+    demo: {
+      salesInterval: parseInt(import.meta.env.VITE_SALES_INTERVAL || '500'),
+      initialLoadDelay: parseInt(import.meta.env.VITE_INITIAL_LOAD_DELAY || '500'),
+      maxVisibleSales: parseInt(import.meta.env.VITE_MAX_VISIBLE_SALES || '20'),
     },
   };
 }

@@ -1,52 +1,71 @@
 import { Sale } from './types';
 import { useKV } from './hooks/useKV';
+import { usePersistentSales } from './hooks/usePersistentSales';
 import { SalesStream } from './features/sales';
 import { DashboardMetrics } from './features/dashboard';
 import { EnhancedChatAgent } from './features/chat';
 import { ReorderingAgent } from './components/ReorderingAgent';
 import { Badge } from './components/ui/badge';
-import { Zap } from 'lucide-react';
+import { Zap, Database, HardDrive } from 'lucide-react';
 import { ensureDate } from './utils';
 import hornbachLogo from './assets/images/hornbach.png';
+import { useCallback, useRef } from 'react';
 
 function App() {
-  const [sales, setSales] = useKV<Sale[]>('all-sales', []);
+  // Legacy KV storage for streaming state
   const [isStreaming, setIsStreaming] = useKV<boolean>('is-streaming', false);
+  
+  // New persistent sales storage
+  const {
+    sales,
+    totalCount,
+    isLoading: salesLoading,
+    addSale,
+    addSales,
+    storageInfo,
+    clearAllSales,
+    hasMore,
+    loadMoreSales
+  } = usePersistentSales({
+    enableMetricsCache: true,
+    maxInMemorySales: 1000,
+    autoSaveInterval: 3000 // 3 seconds
+  });
+
+  const updateTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
   // Ensure we have proper defaults
   const currentSales = sales || [];
   const streamingStatus = isStreaming || false;
 
-  const handleNewSale = (newSale: Sale) => {
-    // Ensure proper date serialization for KV storage
+  const handleNewSale = useCallback(async (newSale: Sale) => {
+    // Ensure proper date serialization
     const serializedSale = {
       ...newSale,
-      timestamp: ensureDate(newSale.timestamp).toISOString()
+      timestamp: ensureDate(newSale.timestamp)
     };
-    setSales(currentSales => [serializedSale as Sale, ...(currentSales || [])]); // Add new sale to the beginning
-  };
+    
+    // Add to persistent storage (includes UI update)
+    await addSale(serializedSale as Sale);
+  }, [addSale]);
 
-  const handleNewSales = (newSales: Sale[]) => {
+  const handleNewSales = useCallback(async (newSales: Sale[]) => {
     // Handle bulk sales data from Fabric
     const serializedSales = newSales.map(sale => ({
       ...sale,
-      timestamp: ensureDate(sale.timestamp).toISOString()
+      timestamp: ensureDate(sale.timestamp)
     }));
-        setSales(currentSales => {
-      const combined = [...serializedSales as Sale[], ...(currentSales || [])];
-      const unique = combined.filter((sale, index, arr) =>
-        arr.findIndex(s => s.id === sale.id) === index
-      );
-      return unique; // Keep all unique sales
-    });
-  };
+    
+    // Add to persistent storage (includes UI update)
+    await addSales(serializedSales as Sale[]);
+  }, [addSales]);
 
   const handleToggleStream = () => {
     setIsStreaming(!streamingStatus);
   };
 
-  const handleReset = () => {
-    setSales([]);
+  const handleReset = async () => {
+    await clearAllSales();
   };
 
   return (
@@ -74,6 +93,12 @@ function App() {
               <Badge variant="secondary">
                 {currentSales.length} Sales
               </Badge>
+              {storageInfo && (
+                <Badge variant="default" className="flex items-center gap-1">
+                  <HardDrive className="h-3 w-3" />
+                  {totalCount} Stored ({storageInfo.size})
+                </Badge>
+              )}
             </div>
           </div>
         </div>
