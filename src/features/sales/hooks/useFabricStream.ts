@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Sale } from '../../../types';
 import { getFabricService } from '../../../lib/fabric';
+import { getReorderingService } from '../../../services/reorderingService';
 import { TIMING } from '../../../constants';
 import { toast } from 'sonner';
 
@@ -181,6 +182,14 @@ export function useFabricStream({
               timestamp: normalizedSale.timestamp,
               adjustmentId: normalizedSale.id
             });
+            
+            // ✨ NEW: Check if this inventory adjustment triggers a reorder
+            try {
+              const reorderingService = getReorderingService();
+              await reorderingService.processInventoryAdjustment(normalizedSale.product);
+            } catch (error) {
+              console.warn('⚠️ Reordering check failed for', normalizedSale.product, ':', error);
+            }
 
             // Update progress
             setLoadingProgress(prev => ({
@@ -258,6 +267,15 @@ export function useFabricStream({
               timestamp: normalizedSale.timestamp,
               adjustmentId: normalizedSale.id
             });
+            
+            // ✨ NEW: Check if this inventory adjustment triggers a reorder
+            try {
+              const reorderingService = getReorderingService();
+              await reorderingService.processInventoryAdjustment(normalizedSale.product);
+            } catch (error) {
+              console.warn('⚠️ Reordering check failed for', normalizedSale.product, ':', error);
+            }
+            
             // Advance the watermark to the latest processed timestamp
             lastProcessedTsRef.current = normalizedSale.timestamp;
           }

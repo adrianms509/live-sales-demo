@@ -1,8 +1,9 @@
 # 🏪 Hornbach Real-Time Sales Dashboard
 
+
 A modern, enterprise-grade real-time sales dashboard showcasing AI-powered analytics and Microsoft Fabric integration. Experience the transformation from traditional "next-day" reporting to instant, real-time business intelligence.
 
-![Demo Preview](src/assets/images/hornbach_logo.png)
+![Demo Preview](src/assets/images/hornbach.png)
 
 > **💡 For detailed project structure and architecture information, see [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md)**
 
@@ -18,7 +19,7 @@ The Hornbach Live Sales Demo demonstrates how modern retail can leverage real-ti
 ## ✨ Key Features
 
 ### 🔄 Real-Time Sales Stream
-- Live POS transaction simulation with authentic German hardware store products
+- Live POS transaction simulation with authentic German home improvement store products
 - Configurable streaming speed and data generation
 - Visual indicators for new transactions and trends
 - Persistent sales history with session continuity
@@ -80,16 +81,17 @@ npm run preview
 | `npm run dev` | Start Vite development server |
 | `npm run build` | Build for production |
 | `npm run preview` | Preview production build |
-| `npm run optimize` | Pre-bundle dependencies |
+| `npm run server` | Start backend server |
+| `npm start` | Start both frontend and backend |
 
 ## 🏗️ Project Architecture
 
 ### Frontend Stack
-- **React 18** with TypeScript
+- **React 19** with TypeScript
 - **Vite** for fast development and building
 - **Tailwind CSS** for styling with custom theme
-- **@github/spark** for enterprise UI components
-- **Recharts** for data visualization
+- **Radix UI** for accessible UI components
+- **Lucide React** for icons
 - **Sonner** for toast notifications
 
 ### Data Layer

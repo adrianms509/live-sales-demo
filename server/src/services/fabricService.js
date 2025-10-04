@@ -2,20 +2,247 @@ import { authService } from './authService.js';
 import { config } from '../config/index.js';
 import { createTimeoutController, parseJsonSafely } from '../utils/helpers.js';
 
+/**
+ * Clean, consolidated Fabric Service
+ * Handles all Fabric Event House operations with consistent patterns
+ */
 class FabricService {
+  constructor() {
+    // Centralized table schema definitions
+    this.TABLE_SCHEMAS = {
+      'PurchaseOrders': {
+        createCommand: `.create table PurchaseOrders (
+          OrderId: string,
+          ProductName: string,
+          ProductCode: string,
+          Quantity: int,
+          UnitCost: real,
+          TotalCost: real,
+          SupplierId: string,
+          SupplierName: string,
+          OrderDate: datetime,
+          ExpectedDeliveryDate: datetime,
+          ActualDeliveryDate: datetime,
+          Status: string,
+          Priority: string,
+          ReasonCode: string,
+          CreatedBy: string,
+          Notes: string
+        )`,
+        columns: ['OrderId', 'ProductName', 'ProductCode', 'Quantity', 'UnitCost', 'TotalCost', 
+                 'SupplierId', 'SupplierName', 'OrderDate', 'ExpectedDeliveryDate', 'ActualDeliveryDate', 
+                 'Status', 'Priority', 'ReasonCode', 'CreatedBy', 'Notes']
+      },
+      'InventoryAdjustments': {
+        createCommand: `.create table InventoryAdjustments (
+          AdjustmentId: string,
+          Timestamp: datetime,
+          StoreId: string,
+          ProductCode: string,
+          ProductName: string,
+          DeltaQuantity: int
+        )`,
+        columns: ['AdjustmentId', 'Timestamp', 'StoreId', 'ProductCode', 'ProductName', 'DeltaQuantity']
+      }
+    };
+  }
+
+  /**
+   * Execute a management command against Fabric
+   */
+  async executeManagementCommand(command, endpoint = config.fabric.endpoint, database = config.fabric.database) {
+    return this._executeCommand(command, endpoint, database, '/v1/rest/mgmt');
+  }
+
+  /**
+   * Execute a query against Fabric
+   */
   async executeQuery(query, endpoint = config.fabric.endpoint, database = config.fabric.database) {
-    if (!endpoint || !database || !query) {
-      throw new Error('Missing required fields: endpoint, database, query');
+    const result = await this._executeCommand(query, endpoint, database, '/v1/rest/query');
+    console.log('✅ Fabric query successful');
+    return typeof result === 'string' ? { message: result } : result;
+  }
+
+  /**
+   * Ingest rows into a Fabric table
+   */
+  async ingestRows(table, rows, endpoint = config.fabric.endpoint, database = config.fabric.database) {
+    this._validateIngestParams(table, rows, endpoint, database);
+    
+    console.log('📥 Ingest request:', { 
+      table, 
+      rows: rows.length, 
+      database, 
+      endpoint: this._redactEndpoint(endpoint)
+    });
+
+    const csl = this._buildIngestCommand(table, rows);
+    const result = await this.executeManagementCommand(csl, endpoint, database);
+    
+    console.log('✅ Fabric ingest successful');
+    return { ok: true, result };
+  }
+
+  /**
+   * Create a table with proper schema
+   */
+  async createTable(table, endpoint = config.fabric.endpoint, database = config.fabric.database) {
+    console.log('🏗️ Creating table:', table);
+    
+    const schema = this.TABLE_SCHEMAS[table];
+    if (!schema) {
+      throw new Error(`Unknown table schema for ${table}. Supported tables: ${Object.keys(this.TABLE_SCHEMAS).join(', ')}`);
+    }
+    
+    await this.executeManagementCommand(schema.createCommand, endpoint, database);
+    console.log('✅ Table created successfully');
+    
+    return { 
+      ok: true, 
+      method: 'create_table', 
+      details: 'Table created successfully'
+    };
+  }
+
+  /**
+   * Drop a table completely
+   */
+  async dropTable(table, endpoint = config.fabric.endpoint, database = config.fabric.database) {
+    console.log('💥 Dropping table:', table);
+    
+    // Check if table exists first
+    try {
+      await this.executeManagementCommand(`.show table ${table}`, endpoint, database);
+    } catch (error) {
+      console.log(`📋 Table ${table} does not exist, nothing to drop`);
+      return { 
+        ok: true, 
+        method: 'table_not_exists', 
+        details: 'Table did not exist'
+      };
+    }
+    
+    await this.executeManagementCommand(`.drop table ${table} ifexists`, endpoint, database);
+    console.log('✅ Table dropped successfully');
+    
+    return { 
+      ok: true, 
+      method: 'drop_table', 
+      details: 'Table dropped successfully'
+    };
+  }
+
+  /**
+   * Nuclear clear: Drop and recreate table (bypasses all continuous export issues)
+   */
+  async forceTableClear(table, endpoint = config.fabric.endpoint, database = config.fabric.database) {
+    console.log('🚀 Starting nuclear table clear (drop + recreate) for:', table);
+    
+    try {
+      // Step 1: Drop the table
+      console.log('💥 Step 1: Dropping table...');
+      const dropResult = await this.dropTable(table, endpoint, database);
+      
+      if (!dropResult.ok) {
+        throw new Error(`Failed to drop table: ${dropResult.details}`);
+      }
+      
+      // Step 2: Recreate the table
+      console.log('🏗️ Step 2: Recreating table...');
+      const createResult = await this.createTable(table, endpoint, database);
+      
+      if (!createResult.ok) {
+        throw new Error(`Failed to recreate table: ${createResult.details}`);
+      }
+      
+      // Step 3: Verify table is empty
+      const countResult = await this.executeQuery(`${table} | count`, endpoint, database);
+      const rowCount = countResult?.Tables?.[0]?.Rows?.[0]?.[0] || 0;
+      
+      console.log(`✅ Nuclear clear completed - table ${table} now has ${rowCount} rows`);
+      
+      return { 
+        ok: true, 
+        method: 'nuclear_clear', 
+        rowsRemaining: rowCount,
+        details: 'Table dropped and recreated successfully'
+      };
+      
+    } catch (error) {
+      console.error('❌ Nuclear clear error:', error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * Standard table clear (tries simple methods first, falls back to nuclear)
+   */
+  async clearTable(table, endpoint = config.fabric.endpoint, database = config.fabric.database) {
+    this._validateTableName(table);
+    
+    console.log('🧹 Starting table clear for:', table);
+    
+    // Check if table is already empty
+    try {
+      const countResult = await this.executeQuery(`${table} | count`, endpoint, database);
+      const currentCount = countResult?.Tables?.[0]?.Rows?.[0]?.[0] || 0;
+      console.log(`📊 Table ${table} currently has ${currentCount} records`);
+      
+      if (currentCount === 0) {
+        console.log('✅ Table is already empty');
+        return { ok: true, method: 'already_empty', rowsRemaining: 0 };
+      }
+    } catch (error) {
+      console.warn('⚠️ Could not check table count, proceeding with clear:', error.message);
     }
 
-    console.log('📊 Executing Fabric query:', query.substring(0, 100) + '...');
+    // Try simple clear commands first
+    const clearCommands = [
+      `.clear table ${table} data`,
+      `.clear table ${table}`
+    ];
+
+    for (const command of clearCommands) {
+      try {
+        console.log('🔄 Trying clear command:', command);
+        await this.executeManagementCommand(command, endpoint, database);
+        
+        // Verify it worked
+        const verifyResult = await this.executeQuery(`${table} | count`, endpoint, database);
+        const rowCount = verifyResult?.Tables?.[0]?.Rows?.[0]?.[0] || 0;
+        
+        if (rowCount === 0) {
+          console.log('✅ Table cleared successfully with command:', command);
+          return { ok: true, method: 'clear_data', command, rowsRemaining: 0 };
+        }
+      } catch (error) {
+        console.warn('⚠️ Clear command failed:', command, error.message);
+      }
+    }
+
+    // If simple methods fail, use nuclear option
+    console.log('🚀 Simple clear methods failed, using nuclear option...');
+    return await this.forceTableClear(table, endpoint, database);
+  }
+
+  // ==================== PRIVATE HELPER METHODS ====================
+
+  /**
+   * Execute a command against Fabric (query or management)
+   */
+  async _executeCommand(command, endpoint, database, apiPath) {
+    if (!endpoint || !database || !command) {
+      throw new Error('Missing required fields: endpoint, database, command');
+    }
+
+    console.log('📊 Executing Fabric command:', command.substring(0, 100) + '...');
     
     const { controller, cleanup } = createTimeoutController(config.timeouts.fabricQuery);
     
     try {
       const bearer = await authService.getBearerToken();
       
-      const response = await fetch(`${endpoint}/v1/rest/query`, {
+      const response = await fetch(`${endpoint}${apiPath}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${bearer}`,
@@ -24,7 +251,7 @@ class FabricService {
         },
         body: JSON.stringify({
           db: database,
-          csl: query
+          csl: command
         }),
         signal: controller.signal
       });
@@ -33,20 +260,43 @@ class FabricService {
       const data = parseJsonSafely(raw);
 
       if (!response.ok) {
-        console.error('❌ Fabric Query Error:', response.status, response.statusText, raw?.slice(0, 500));
-        throw new Error(`Fabric query failed: ${response.status} ${response.statusText}`);
+        console.error('❌ Fabric Command Error:', response.status, response.statusText, raw?.slice(0, 500));
+        throw new Error(`Fabric command failed: ${response.status} ${response.statusText} - ${raw?.slice(0, 200)}`);
       }
 
-      console.log('✅ Fabric query successful', response.status);
-      return typeof data === 'string' ? { message: data } : data;
+      return data;
       
     } finally {
       cleanup();
     }
   }
 
-  async ingestRows(table, rows, endpoint = config.fabric.endpoint, database = config.fabric.database) {
-    // Validate inputs
+  /**
+   * Build ingest command for CSV data
+   */
+  _buildIngestCommand(table, rows) {
+    const schema = this.TABLE_SCHEMAS[table];
+    const columns = schema ? schema.columns : Object.keys(rows[0]);
+    
+    const escapeCsv = (val) => {
+      if (val === null || val === undefined) return '';
+      if (typeof val === 'number' || typeof val === 'bigint') return String(val);
+      if (val instanceof Date) return val.toISOString();
+      const s = String(val);
+      const escaped = s.replace(/"/g, '""');
+      return `"${escaped}"`;
+    };
+
+    const csvLines = rows.map(r => columns.map(c => escapeCsv(r[c])).join(','));
+    const inline = csvLines.join('\n');
+    
+    return `.ingest inline into table ${table} <|\n${inline}`;
+  }
+
+  /**
+   * Validate ingest parameters
+   */
+  _validateIngestParams(table, rows, endpoint, database) {
     if (!table || !Array.isArray(rows) || rows.length === 0) {
       throw new Error('Missing fields: table name and rows array');
     }
@@ -58,235 +308,28 @@ class FabricService {
     if (!endpoint || !database) {
       throw new Error('Missing Fabric endpoint or database configuration');
     }
-
-    console.log('📥 Ingest request:', { 
-      table, 
-      rows: rows.length, 
-      database, 
-      endpoint: endpoint.replace(/:\/\/.+?\//, '://***redacted***/') 
-    });
-
-    const csl = this.buildIngestCommand(table, rows);
-    const { controller, cleanup } = createTimeoutController(config.timeouts.fabricIngest);
-
-    try {
-      const bearer = await authService.getBearerToken();
-
-      const response = await fetch(`${endpoint}/v1/rest/mgmt`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${bearer}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({
-          db: database,
-          csl
-        }),
-        signal: controller.signal
-      });
-
-      const raw = await response.text();
-      const data = parseJsonSafely(raw);
-
-      if (!response.ok) {
-        console.error('❌ Fabric ingest error:', response.status, response.statusText, raw?.slice(0, 500));
-        throw new Error(`Fabric ingest failed: ${response.status} ${response.statusText}`);
-      }
-
-      console.log('✅ Fabric ingest successful', response.status);
-      return { ok: true, result: data };
-      
-    } finally {
-      cleanup();
-    }
   }
 
-  buildIngestCommand(table, rows) {
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      if (typeof val === 'number' || typeof val === 'bigint') return String(val);
-      if (val instanceof Date) return val.toISOString();
-      const s = String(val);
-      const escaped = s.replace(/"/g, '""');
-      return `"${escaped}"`;
-    };
+  /**
+   * Validate table name against allowed tables
+   */
+  _validateTableName(table) {
+    const normalizedTable = config.fabric.allowedTables.find(
+      allowed => allowed.toLowerCase() === table.toLowerCase().trim()
+    );
 
-    let columns;
-    if (table === 'InventoryAdjustments' && rows[0] && 'AdjustmentId' in rows[0]) {
-      // Use predefined column order for InventoryAdjustments
-      columns = ['AdjustmentId', 'Timestamp', 'StoreId', 'ProductCode', 'ProductName', 'DeltaQuantity'];
-    } else {
-      columns = Object.keys(rows[0]);
+    if (!normalizedTable) {
+      throw new Error(`Operation not allowed for table '${table}'. Allowed tables: ${config.fabric.allowedTables.join(', ')}`);
     }
 
-    const csvLines = rows.map(r => columns.map(c => escapeCsv(r[c])).join(','));
-    const inline = csvLines.join('\n');
-    
-    return `.ingest inline into table ${table} <|\n${inline}`;
+    return normalizedTable;
   }
 
-  async clearTable(table, endpoint = config.fabric.endpoint, database = config.fabric.database) {
-    if (!table || !endpoint || !database) {
-      throw new Error('Missing fields: table, endpoint, database');
-    }
-
-    if (!config.fabric.allowedTables.includes(table)) {
-      throw new Error(`Clear not allowed for table '${table}'`);
-    }
-
-    console.log('🧹 Clearing table:', table);
-
-    // First, check if table exists and create it if needed
-    if (table === 'InventoryAdjustments') {
-      console.log('🔍 Ensuring InventoryAdjustments table exists...');
-      await this.ensureInventoryTableExists(endpoint, database);
-    }
-
-    const clearCommands = [
-      // Fabric Event House specific commands
-      `.drop table ${table} ifexists`,
-      `.create-or-alter table ${table} (AdjustmentId: string, Timestamp: datetime, StoreId: string, ProductCode: string, ProductName: string, DeltaQuantity: int)`,
-      // Standard Kusto commands (fallback)
-      `.clear table ${table} data`,
-      `.delete ${table}`,
-      `${table} | delete`,
-      `.drop table ${table}; .create table ${table} (AdjustmentId: string, Timestamp: datetime, StoreId: string, ProductCode: string, ProductName: string, DeltaQuantity: int)`
-    ];
-
-    const bearer = await authService.getBearerToken();
-
-    for (const csl of clearCommands) {
-      console.log('🔄 Trying clear command:', csl);
-      
-      const { controller, cleanup } = createTimeoutController(config.timeouts.fabricQuery);
-      
-      try {
-        const response = await fetch(`${endpoint}/v1/rest/mgmt`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${bearer}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ db: database, csl }),
-          signal: controller.signal
-        });
-        
-        const raw = await response.text();
-        const data = parseJsonSafely(raw);
-        
-        if (response.ok) {
-          console.log('✅ Clear successful with command:', csl);
-          return { ok: true, method: 'clear_command', command: csl };
-        } else {
-          const errorData = parseJsonSafely(raw);
-          console.warn('⚠️ Clear failed with command:', csl, response.status);
-          console.warn('📋 Error details:', JSON.stringify(errorData, null, 2));
-        }
-      } catch (error) {
-        console.warn('⚠️ Clear error with command:', csl, error.message);
-      } finally {
-        cleanup();
-      }
-    }
-
-    // If all standard methods fail, try to handle continuous export
-    return await this.handleContinuousExportAndRetry(table, endpoint, database, bearer, clearCommands[0]);
-  }
-
-  async handleContinuousExportAndRetry(table, endpoint, database, bearer, clearCommand) {
-    console.log('🔍 Attempting to resolve continuous export blocking...');
-    
-    const { controller, cleanup } = createTimeoutController(config.timeouts.fabricQuery);
-    
-    try {
-      // Try to disable continuous export
-      const disableExportCsl = `.disable continuous-export ${config.fabric.continuousExportId}`;
-      console.log('🔄 Attempting to disable continuous export:', config.fabric.continuousExportId);
-      
-      const disableResponse = await fetch(`${endpoint}/v1/rest/mgmt`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${bearer}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({ db: database, csl: disableExportCsl }),
-        signal: controller.signal
-      });
-      
-      if (disableResponse.ok) {
-        console.log('✅ Continuous export disabled, retrying clear...');
-        
-        // Retry the clear command
-        const retryResponse = await fetch(`${endpoint}/v1/rest/mgmt`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${bearer}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ db: database, csl: clearCommand }),
-          signal: controller.signal
-        });
-        
-        if (retryResponse.ok) {
-          console.log('✅ Clear successful after disabling export');
-          return { ok: true, method: 'clear_after_disable_export' };
-        }
-      }
-      
-      throw new Error('All clear methods failed - continuous export may be blocking deletion');
-      
-    } finally {
-      cleanup();
-    }
-  }
-
-  async ensureInventoryTableExists(endpoint, database) {
-    const bearer = await authService.getBearerToken();
-    
-    try {
-      // Try to create the table (idempotent operation)
-      const createTableCommand = `.create-or-alter table InventoryAdjustments (
-        AdjustmentId: string,
-        Timestamp: datetime,
-        StoreId: string,
-        ProductCode: string,
-        ProductName: string,
-        DeltaQuantity: int
-      )`;
-      
-      console.log('🏗️ Creating/ensuring InventoryAdjustments table...');
-      
-      const { controller, cleanup } = createTimeoutController(config.timeouts.fabricQuery);
-      
-      try {
-        const response = await fetch(`${endpoint}/v1/rest/mgmt`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${bearer}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ db: database, csl: createTableCommand }),
-          signal: controller.signal
-        });
-        
-        const raw = await response.text();
-        
-        if (response.ok) {
-          console.log('✅ InventoryAdjustments table ensured');
-        } else {
-          console.warn('⚠️ Table creation failed (might already exist):', response.status, raw?.slice(0, 200));
-        }
-      } finally {
-        cleanup();
-      }
-    } catch (error) {
-      console.warn('⚠️ Error ensuring table exists (continuing anyway):', error.message);
-    }
+  /**
+   * Redact sensitive parts of endpoint for logging
+   */
+  _redactEndpoint(endpoint) {
+    return endpoint.replace(/:\/\/.+?\//, '://***redacted***/');
   }
 }
 

@@ -22,6 +22,8 @@ import {
   Copy,
   CheckCircle
 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Sale } from '../../../types';
 import { formatTime, formatCurrency, formatNumber } from '../../../utils';
 
@@ -52,13 +54,38 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scroll within the container only, preventing page jumping
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
   };
 
   useEffect(() => {
-    scrollToBottom();
+    // Only auto-scroll if user is near the bottom, to avoid interrupting reading
+    const messagesContainer = messagesContainerRef.current;
+    if (messagesContainer) {
+      const { scrollTop, scrollHeight, clientHeight } = messagesContainer;
+      const isNearBottom = scrollTop + clientHeight >= scrollHeight - 50;
+      
+      if (isNearBottom) {
+        // Use setTimeout to ensure DOM has updated, then scroll smoothly within container
+        setTimeout(() => {
+          if (messagesContainer) {
+            messagesContainer.scrollTo({
+              top: messagesContainer.scrollHeight,
+              behavior: 'smooth'
+            });
+          }
+        }, 100);
+      }
+    }
   }, [messages, isLoading]);
 
   const callAzureAI = async (question: string): Promise<string> => {
@@ -238,6 +265,9 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
     setInput('');
     setIsLoading(true);
 
+    // Scroll to bottom after sending message
+    setTimeout(() => scrollToBottom(), 50);
+
     let response: string;
     
     // Use local analysis for standard queries, GPT-4o for everything else
@@ -282,6 +312,12 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
     setMessages([messages[0]]); // Keep welcome message
   };
 
+  const isMarkdownContent = (content: string): boolean => {
+    // Check if content contains markdown indicators from GPT-4o
+    return content.includes('**') || content.includes('###') || content.includes('##') || 
+           content.includes('- ') || content.includes('* ') || content.includes('🤖');
+  };
+
   const quickQuestions = [
     "What's the revenue summary?",
     "Show me top products", 
@@ -292,8 +328,8 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
 
 
   return (
-    <Card className="h-full flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+    <Card className="h-full flex flex-col min-h-[700px] max-h-[700px]">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 flex-shrink-0">
         <CardTitle className="flex items-center gap-2">
           <MessageCircle className="h-5 w-5 text-primary" />
           Chat with Your Data
@@ -313,9 +349,9 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
         </div>
       </CardHeader>
       
-      <CardContent className="flex-1 flex flex-col p-0">
+      <CardContent className="flex-1 flex flex-col p-0 min-h-0">
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 max-h-80">
+        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
           {messages.map((message) => (
             <div 
               key={message.id} 
@@ -332,9 +368,30 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
                   ? 'bg-primary text-primary-foreground' 
                   : 'bg-muted'
               }`}>
-                <div className="text-sm whitespace-pre-line prose prose-sm max-w-none prose-headings:mt-4 prose-headings:mb-2 prose-p:my-2 prose-ul:my-2 prose-li:my-1">
-                  {message.content}
-                </div>
+                {message.type === 'assistant' && isMarkdownContent(message.content) ? (
+                  <div className="text-sm prose prose-sm max-w-none prose-headings:font-bold prose-headings:mt-3 prose-headings:mb-2 prose-p:my-2 prose-ul:my-2 prose-li:my-1 prose-strong:font-bold prose-code:bg-muted-foreground/10 prose-code:rounded prose-code:px-1">
+                    <ReactMarkdown 
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        h1: ({...props}) => <h1 className="text-base font-bold mb-2 mt-3" {...props} />,
+                        h2: ({...props}) => <h2 className="text-base font-bold mb-2 mt-3" {...props} />,
+                        h3: ({...props}) => <h3 className="text-sm font-bold mb-1 mt-2" {...props} />,
+                        strong: ({...props}) => <strong className="font-bold" {...props} />,
+                        ul: ({...props}) => <ul className="list-disc list-outside ml-4 space-y-1" {...props} />,
+                        ol: ({...props}) => <ol className="list-decimal list-outside ml-4 space-y-1" {...props} />,
+                        li: ({...props}) => <li className="text-sm" {...props} />,
+                        p: ({...props}) => <p className="text-sm mb-2" {...props} />,
+                        code: ({...props}) => <code className="bg-muted-foreground/10 rounded px-1 py-0.5 text-xs" {...props} />,
+                      }}
+                    >
+                      {message.content}
+                    </ReactMarkdown>
+                  </div>
+                ) : (
+                  <div className="text-sm whitespace-pre-line">
+                    {message.content}
+                  </div>
+                )}
                 <div className="flex items-center justify-between mt-2">
                   <div className="text-xs opacity-70">
                     {formatTime(message.timestamp)}
@@ -384,9 +441,9 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
 
         {/* Quick Questions */}
         {messages.length <= 5 && (
-          <div className="p-4 border-t">
+          <div className="p-4 border-t flex-shrink-0">
             <div className="text-sm text-muted-foreground mb-2">Quick insights:</div>
-            <div className="flex flex-wrap gap-2 mb-3">
+            <div className="flex flex-wrap gap-2 mb-1">
               {quickQuestions.map((question, index) => (
                 <Button
                   key={index}
@@ -401,13 +458,13 @@ export function EnhancedChatAgent({ sales }: ChatAgentProps) {
             </div>
             <div className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
               💡 <strong>Ask anything about your sales data!</strong><br/>
-              GPT-4o can answer custom questions like: "Which products sell best on weekends?" or "Compare Hamburg vs München performance"
+              GPT-4o can answer custom questions like: "Compare Hamburg vs München performance"
             </div>
           </div>
         )}
 
         {/* Input */}
-        <div className="p-4 border-t">
+        <div className="p-4 border-t flex-shrink-0">
           <div className="flex gap-2">
             <Input
               value={input}

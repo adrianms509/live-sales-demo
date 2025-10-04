@@ -1,7 +1,13 @@
 import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Load environment variables
-dotenv.config();
+// Get current file directory
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load environment variables from root directory
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 export const config = {
   server: {
@@ -28,7 +34,7 @@ export const config = {
   fabric: {
     endpoint: process.env.VITE_FABRIC_ENDPOINT,
     database: process.env.VITE_FABRIC_DATABASE,
-    allowedTables: (process.env.INGEST_ALLOWED_TABLES || 'InventoryAdjustments')
+    allowedTables: (process.env.INGEST_ALLOWED_TABLES || 'InventoryAdjustments,PurchaseOrders,Inventory')
       .split(',')
       .map(s => s.trim())
       .filter(Boolean),

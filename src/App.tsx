@@ -6,10 +6,10 @@ import { DashboardMetrics } from './features/dashboard';
 import { EnhancedChatAgent } from './features/chat';
 import { ReorderingAgent } from './components/ReorderingAgent';
 import { Badge } from './components/ui/badge';
-import { Zap, Database, HardDrive } from 'lucide-react';
+import { Zap, HardDrive } from 'lucide-react';
 import { ensureDate } from './utils';
 import hornbachLogo from './assets/images/hornbach.png';
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 function App() {
   // Legacy KV storage for streaming state
@@ -19,20 +19,16 @@ function App() {
   const {
     sales,
     totalCount,
-    isLoading: salesLoading,
     addSale,
     addSales,
     storageInfo,
-    clearAllSales,
-    hasMore,
-    loadMoreSales
+    clearAllSales
   } = usePersistentSales({
     enableMetricsCache: true,
     maxInMemorySales: 1000,
     autoSaveInterval: 3000 // 3 seconds
   });
 
-  const updateTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
   // Ensure we have proper defaults
   const currentSales = sales || [];
@@ -75,7 +71,7 @@ function App() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center p-1">
+              <div className="w-20 h-20 rounded-lg bg-white flex items-center justify-center p-1">
                 <img src={hornbachLogo} alt="Hornbach" className="w-full h-full object-contain" />
               </div>
               <div>
@@ -136,6 +132,7 @@ function App() {
           </div>
         </div>
 
+
 {/* Demo Instructions */}
         <div className="mt-8 p-6 bg-muted/50 rounded-lg border border-dashed">
           <h3 className="font-semibold mb-3">Demo Walkthrough</h3>
@@ -143,7 +140,7 @@ function App() {
             <div>
               <strong>1. Live Sales Stream:</strong>
               <p className="text-muted-foreground mt-1">
-                Real-time sales data flows from Microsoft Fabric Event House with authentic German retail products.
+                Real-time sales data flows from Microsoft Fabric Event House with authentic German home improvement products.
               </p>
             </div>
             <div>

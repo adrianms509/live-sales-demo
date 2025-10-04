@@ -35,7 +35,75 @@ export interface StoreMetrics {
   recentActions: AgentAction[];
 }
 
-// Hardcoded products removed - now using live data from Fabric
+// Reordering system types
+export interface InventoryStatus {
+  productName: string;
+  currentStock: number;
+  minStock: number;
+  maxStock: number;
+  needsReorder: boolean;
+  lastUpdated: Date | string;
+}
+
+export interface ReorderRequest {
+  id: string;
+  productName: string;
+  requestedQuantity: number;
+  currentStock: number;
+  minStock: number;
+  timestamp: Date | string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  reasoning: string;
+}
+
+// Purchase Order interface for Fabric PurchaseOrders table
+export interface PurchaseOrder {
+  orderId: string;
+  productName: string;
+  productCode: string;
+  quantity: number;
+  unitCost: number;
+  totalCost: number;
+  supplierId: string;
+  supplierName: string;
+  orderDate: Date | string;
+  expectedDeliveryDate: Date | string;
+  actualDeliveryDate?: Date | string;
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  reasonCode: string;
+  createdBy: string;
+  notes: string;
+}
+
+// Master Inventory interface for Fabric Inventory table
+export interface InventoryMaster {
+  productId: string;
+  productName: string;
+  productCode: string;
+  category: string;
+  currentStock: number;
+  minStock: number;
+  maxStock: number;
+  unitCost: number;
+  supplierId: string;
+  supplierName: string;
+  leadTimeDays: number;
+  lastUpdated: Date | string;
+  createdDate: Date | string;
+  isActive: boolean;
+}
+
+// Supplier information
+export interface Supplier {
+  id: string;
+  name: string;
+  contactEmail: string;
+  contactPhone: string;
+  leadTimeDays: number;
+  reliabilityScore: number; // 0-100
+  categories: string[];
+}
 
 export const STORES = [
   "Hornbach Hamburg",
@@ -45,20 +113,3 @@ export const STORES = [
   "Hornbach Stuttgart",
   "Hornbach Düsseldorf"
 ];
-
-export function generateRandomSale(): Sale {
-  const product = HORNBACH_PRODUCTS[Math.floor(Math.random() * HORNBACH_PRODUCTS.length)];
-  const quantity = Math.floor(Math.random() * 5) + 1;
-  const store = STORES[Math.floor(Math.random() * STORES.length)];
-  
-  return {
-    id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-    timestamp: new Date(),
-    product: product.name,
-    category: product.category,
-    quantity,
-    price: product.price,
-    store,
-    total: quantity * product.price
-  };
-}

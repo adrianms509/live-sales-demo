@@ -91,18 +91,22 @@ Analyze the real-time sales data and provide clear, actionable insights.
 ${salesContext}
 
 FORMATTING GUIDELINES:
+- ALWAYS use markdown formatting for your responses
 - Keep responses concise and scannable (max 300 words)
-- Use bullet points for lists
-- Bold important numbers and insights
+- Use **bold** for important numbers and insights
+- Use ### for main headings and ## for subheadings
+- Use bullet points (- ) for lists
 - Use German currency format (€)
-- Structure with clear sections when needed
+- Structure with clear sections using headings
 - Be specific with data but avoid overwhelming detail
+- Emphasize key metrics and trends with **bold**
 
 RESPONSE STYLE:
 - Professional but conversational
 - Focus on actionable business insights
 - Highlight trends, patterns, and opportunities
-- Always base analysis on the actual data provided`;
+- Always base analysis on the actual data provided
+- Format your response as structured markdown`;
   }
 
   generateFallbackResponse(message, salesData) {

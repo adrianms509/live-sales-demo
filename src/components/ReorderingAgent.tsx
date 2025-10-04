@@ -3,8 +3,10 @@ import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
-import { Bot, TrendingUp, Package, AlertTriangle, Pause, Play } from 'lucide-react';
-import { Sale, AgentAction, InventoryItem } from '../lib/types';
+import { Bot, TrendingUp, Package, AlertTriangle, Pause, Play, RefreshCw } from 'lucide-react';
+import { Sale, InventoryStatus, ReorderRequest, PurchaseOrder } from '../lib/types';
+import { getReorderingService } from '../services/reorderingService';
+import { getOrderManagementService } from '../services/orderManagementService';
 import { useKV } from '../hooks/useKV';
 
 interface ReorderingAgentProps {
@@ -12,149 +14,102 @@ interface ReorderingAgentProps {
 }
 
 export function ReorderingAgent({ sales }: ReorderingAgentProps) {
-  // Generate inventory dynamically from live sales data
-  const generateInitialInventory = (): InventoryItem[] => {
-    if (sales.length === 0) return [];
-    
-    const uniqueProducts = Array.from(new Set(sales.map(sale => sale.product)));
-    return uniqueProducts.map(product => {
-      const productSales = sales.filter(sale => sale.product === product);
-      const category = productSales[0]?.category || 'Unknown';
-      const totalSold = productSales.reduce((sum, sale) => sum + sale.quantity, 0);
-      
-      // Estimate initial stock based on sales volume
-      const baseStock = Math.max(50, totalSold * 3); // Start with 3x what's been sold
-      const threshold = Math.ceil(baseStock * 0.2); // 20% threshold
-      
-      return {
-        product,
-        category,
-        currentStock: baseStock,
-        reorderThreshold: threshold,
-        reorderQuantity: baseStock
-      };
-    });
-  };
-
-  const [inventory, setInventory] = useKV<InventoryItem[]>('inventory', generateInitialInventory());
+  const reorderingService = getReorderingService();
   
-  const [actions, setActions] = useKV<AgentAction[]>('agent-actions', []);
+  // Use real inventory data from the reordering service
+  const [inventoryStatuses, setInventoryStatuses] = useState<InventoryStatus[]>([]);
+  const [reorderHistory, setReorderHistory] = useState<ReorderRequest[]>([]);
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPaused, setIsPaused] = useKV<boolean>('agent-paused', false);
+  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
-  // Update inventory when new products are discovered in sales data
+  // Refresh inventory data from the reordering service
+  const refreshInventoryData = async () => {
+    if (isPaused) return;
+    
+    try {
+      setIsProcessing(true);
+      
+      // Get current inventory statuses and reorder history
+      const statuses = reorderingService.getAllInventoryStatuses();
+      const history = reorderingService.getReorderHistory();
+      
+      // Get recent purchase orders
+      const orders = await reorderingService.getRecentPurchaseOrders();
+      
+      setInventoryStatuses(statuses);
+      setReorderHistory(history);
+      setPurchaseOrders(orders);
+      setLastRefresh(new Date());
+      
+      console.log('🔄 Refreshed inventory data:', {
+        inventoryItems: statuses.length,
+        reorderHistory: history.length,
+        purchaseOrders: orders.length
+      });
+    } catch (error) {
+      console.error('❌ Error refreshing inventory data:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Refresh data when sales change or periodically
   useEffect(() => {
     if (sales.length === 0) return;
     
-    const currentProducts = new Set(inventory.map(item => item.product));
-    const salesProducts = new Set(sales.map(sale => sale.product));
-    
-    // Find new products that aren't in inventory yet
-    const newProducts = Array.from(salesProducts).filter(product => !currentProducts.has(product));
-    
-    if (newProducts.length > 0) {
-      console.log('🆕 Adding new products to inventory:', newProducts);
-      const newInventoryItems = newProducts.map(product => {
-        const productSales = sales.filter(sale => sale.product === product);
-        const category = productSales[0]?.category || 'Unknown';
-        const totalSold = productSales.reduce((sum, sale) => sum + sale.quantity, 0);
-        
-        const baseStock = Math.max(50, totalSold * 3);
-        const threshold = Math.ceil(baseStock * 0.2);
-        
-        return {
-          product,
-          category,
-          currentStock: baseStock,
-          reorderThreshold: threshold,
-          reorderQuantity: baseStock
-        };
-      });
-      
-      setInventory(current => [...current, ...newInventoryItems]);
-    }
-  }, [sales, inventory, setInventory]);
+    // Refresh immediately when new sales arrive
+    refreshInventoryData();
+  }, [sales.length, isPaused]);
 
+  // Auto-refresh every 5 seconds for more responsive updates
   useEffect(() => {
-    if (sales.length === 0 || !inventory || isPaused) return;
-
-    const latestSale = sales[0];
+    if (isPaused) return;
     
-    // Update inventory based on sale
-    setInventory(currentInventory => 
-      (currentInventory || []).map(item => 
-        item.product === latestSale.product 
-          ? { ...item, currentStock: Math.max(0, item.currentStock - latestSale.quantity) }
-          : item
-      )
-    );
+    const interval = setInterval(() => {
+      refreshInventoryData();
+    }, 5000); // Reduced from 10 seconds to 5 seconds for better restocking feedback
 
-    // Check if reorder is needed
-    const updatedItem = inventory.find(item => item.product === latestSale.product);
-    if (updatedItem && (updatedItem.currentStock - latestSale.quantity) <= updatedItem.reorderThreshold) {
-      triggerReorderDecision(latestSale, updatedItem.currentStock - latestSale.quantity);
+    return () => clearInterval(interval);
+  }, [isPaused]);
+
+  // Initialize the reordering service
+  useEffect(() => {
+    if (!isPaused) {
+      reorderingService.startMonitoring();
     }
-  }, [sales, inventory, setInventory, isPaused]);
-
-  const triggerReorderDecision = async (sale: Sale, newStock: number) => {
-    setIsProcessing(true);
     
-    // Simulate AI processing delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    const inventoryItem = inventory?.find(item => item.product === sale.product);
-    if (!inventoryItem) return;
-
-    const salesVelocity = sales
-      .filter(s => s.product === sale.product)
-      .reduce((sum, s) => sum + s.quantity, 0);
-
-    const urgency = newStock <= 5 ? 'CRITICAL' : newStock <= inventoryItem.reorderThreshold * 0.5 ? 'HIGH' : 'MEDIUM';
-    
-    const action: AgentAction = {
-      id: Date.now().toString(),
-      timestamp: new Date(),
-      type: 'reorder',
-      product: sale.product,
-      message: `Reordering ${inventoryItem.reorderQuantity} units of ${sale.product}`,
-      reasoning: `Stock level (${newStock}) below threshold (${inventoryItem.reorderThreshold}). Recent sales velocity: ${salesVelocity} units. Urgency: ${urgency}`,
-      confidence: Math.min(95, 70 + (inventoryItem.reorderThreshold - newStock) * 5)
-    };
-
-    setActions(currentActions => [action, ...(currentActions || []).slice(0, 9)]);
-    
-    // Update inventory with reorder
-    setInventory(currentInventory => 
-      (currentInventory || []).map(item => 
-        item.product === sale.product 
-          ? { ...item, currentStock: item.currentStock + inventoryItem.reorderQuantity, lastReordered: new Date() }
-          : item
-      )
+    // Initialize order management service inventory data
+    const orderManagementService = getOrderManagementService();
+    orderManagementService.initializeInventoryData().catch(error => 
+      console.warn('⚠️ Failed to initialize inventory master data:', error)
     );
-
-    setIsProcessing(false);
-  };
+    
+    // Initial data load
+    refreshInventoryData();
+  }, []);
 
   const togglePause = () => {
-    setIsPaused(!isPaused);
-    if (isPaused) {
-      // Log agent resume action
-      const resumeAction: AgentAction = {
-        id: Date.now().toString(),
-        timestamp: new Date(),
-        type: 'alert',
-        message: 'Reordering agent resumed',
-        reasoning: 'Agent monitoring has been re-enabled by user',
-        confidence: 100
-      };
-      setActions(currentActions => [resumeAction, ...(currentActions || []).slice(0, 9)]);
+    const newPausedState = !isPaused;
+    setIsPaused(newPausedState);
+    
+    if (newPausedState) {
+      reorderingService.stopMonitoring();
+      console.log('⏸️ Reordering agent paused');
+    } else {
+      reorderingService.startMonitoring();
+      console.log('▶️ Reordering agent resumed');
+      // Refresh data when resuming
+      refreshInventoryData();
     }
   };
 
-  const criticalItems = (inventory || []).filter(item => item.currentStock <= item.reorderThreshold * 0.5);
-  const lowStockItems = (inventory || []).filter(item => 
-    item.currentStock <= item.reorderThreshold && item.currentStock > item.reorderThreshold * 0.5
+  const criticalItems = inventoryStatuses.filter(item => item.currentStock <= item.minStock * 0.5);
+  const lowStockItems = inventoryStatuses.filter(item => 
+    item.currentStock <= item.minStock && item.currentStock > item.minStock * 0.5
   );
+  const needsReorderItems = inventoryStatuses.filter(item => item.needsReorder);
 
   return (
     <Card className="h-full">
@@ -164,7 +119,7 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
             isPaused ? 'text-muted-foreground' : 
             isProcessing ? 'text-accent animate-pulse' : 'text-primary'
           }`} />
-          Autonomous Reordering Agent
+          Reordering Agent
         </CardTitle>
         <div className="flex items-center gap-2">
           {isProcessing && (
@@ -213,15 +168,27 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
                 Critical Stock ({criticalItems.length} items)
               </div>
               {criticalItems.slice(0, 3).map(item => (
-                <div key={item.product} className="space-y-1">
+                <div 
+                  key={item.productName} 
+                  className="space-y-1 transition-all duration-500 animate-in slide-in-from-left-2"
+                >
                   <div className="flex justify-between text-sm">
-                    <span className="truncate">{item.product}</span>
-                    <span className="text-destructive font-medium">{item.currentStock}</span>
+                    <span className="truncate">{item.productName}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-destructive font-medium">{item.currentStock}</span>
+                      <span className="text-xs text-muted-foreground">/ {item.minStock}</span>
+                    </div>
                   </div>
-                  <Progress 
-                    value={(item.currentStock / item.reorderThreshold) * 100} 
-                    className="h-2"
-                  />
+                  <div className="space-y-1">
+                    <Progress 
+                      value={(item.currentStock / item.minStock) * 100} 
+                      className="h-2 transition-all duration-300"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Critical Level</span>
+                      <span>{Math.round((item.currentStock / item.minStock) * 100)}% of minimum</span>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -234,50 +201,80 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
                 Low Stock ({lowStockItems.length} items)
               </div>
               {lowStockItems.slice(0, 2).map(item => (
-                <div key={item.product} className="space-y-1">
+                <div 
+                  key={item.productName} 
+                  className="space-y-1 transition-all duration-500 animate-in slide-in-from-left-2"
+                >
                   <div className="flex justify-between text-sm">
-                    <span className="truncate">{item.product}</span>
-                    <span className="text-accent font-medium">{item.currentStock}</span>
+                    <span className="truncate">{item.productName}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-accent font-medium">{item.currentStock}</span>
+                      <span className="text-xs text-muted-foreground">/ {item.minStock}</span>
+                    </div>
                   </div>
-                  <Progress 
-                    value={(item.currentStock / item.reorderThreshold) * 100} 
-                    className="h-2"
-                  />
+                  <div className="space-y-1">
+                    <Progress 
+                      value={(item.currentStock / item.minStock) * 100} 
+                      className="h-2 transition-all duration-300"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Low Stock</span>
+                      <span>{Math.round((item.currentStock / item.minStock) * 100)}% of minimum</span>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* Recent Actions */}
+        {/* Recent Reorder Actions */}
         <div className="space-y-3">
-          <h4 className="font-medium">Recent Agent Actions</h4>
-          {(actions || []).length === 0 ? (
+          <div className="flex items-center justify-between">
+            <h4 className="font-medium">Recent Reorder Actions</h4>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshInventoryData}
+              disabled={isProcessing}
+              className="h-8 px-2"
+            >
+              <RefreshCw className={`h-4 w-4 ${isProcessing ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+          
+          {reorderHistory.length === 0 ? (
             <div className="text-sm text-muted-foreground py-4 text-center">
-              No actions yet. Agent will activate when inventory thresholds are reached.
+              No reorders yet. Agent will trigger reorders when stock reaches minimum levels.
             </div>
           ) : (
             <div className="space-y-2 max-h-48 overflow-y-auto">
-              {(actions || []).map((action, index) => (
+              {reorderHistory.map((reorder, index) => (
                 <div 
-                  key={action.id} 
+                  key={reorder.id} 
                   className={`p-3 rounded-lg border text-sm transition-all duration-300 ${
                     index === 0 ? 'bg-accent/10 border-accent' : 'bg-muted/50'
                   }`}
                 >
-                  <div className="font-medium mb-1">{action.message}</div>
+                  <div className="font-medium mb-1">
+                    Reordered {reorder.requestedQuantity} units of {reorder.productName}
+                  </div>
                   <div className="text-xs text-muted-foreground mb-2">
-                    {action.reasoning}
+                    {reorder.reasoning}
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-xs">
-                      {typeof action.timestamp === 'string' 
-                        ? new Date(action.timestamp).toLocaleTimeString('de-DE')
-                        : action.timestamp.toLocaleTimeString('de-DE')
+                      {typeof reorder.timestamp === 'string' 
+                        ? new Date(reorder.timestamp).toLocaleTimeString('de-DE')
+                        : reorder.timestamp.toLocaleTimeString('de-DE')
                       }
                     </span>
-                    <Badge variant="outline" className="text-xs">
-                      {action.confidence}% confident
+                    <Badge 
+                      variant={reorder.status === 'completed' ? 'default' : 
+                              reorder.status === 'pending' ? 'outline' : 'destructive'} 
+                      className="text-xs"
+                    >
+                      {reorder.status.toUpperCase()}
                     </Badge>
                   </div>
                 </div>
@@ -289,7 +286,12 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
         {/* Status Summary */}
         <div className="mt-auto pt-4 border-t">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Analysis based on {sales.length} sales records</span>
+            <span>
+              {inventoryStatuses.length} products monitored • 
+              {needsReorderItems.length} need reorder • 
+              {purchaseOrders.length} recent orders • 
+            {/*  Last refresh: {lastRefresh.toLocaleTimeString('de-DE')} */}
+            </span>
             <span className="flex items-center gap-1">
               <div className={`w-2 h-2 rounded-full ${
                 isPaused ? 'bg-orange-500' : 'bg-green-500'
@@ -302,3 +304,4 @@ export function ReorderingAgent({ sales }: ReorderingAgentProps) {
     </Card>
   );
 }
+
