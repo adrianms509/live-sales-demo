@@ -5,7 +5,19 @@ A modern, enterprise-grade real-time sales dashboard showcasing AI-powered analy
 
 ![Demo Preview](src/assets/images/hornbach.png)
 
-> **💡 For detailed project structure and architecture information, see [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md)**
+## 🎥 Demo Video
+
+**[🎬 Watch the Live Demo Recording](demo/hornbach-demo-recording.mp4)**
+
+See the Hornbach Real-Time Sales Dashboard in action! This demo showcases:
+- ⚡ Real-time sales streaming with live POS data
+- 🤖 AI agents responding automatically to inventory changes  
+- 📊 Interactive analytics with natural language queries
+- ☁️ Microsoft Fabric integration and KQL execution
+- 🚀 Complete Azure deployment workflow
+
+> *Download the repository and open the video file locally, or we'll upload to a streaming platform soon*
+
 
 ## 🎯 Overview
 
@@ -74,6 +86,30 @@ npm run build
 npm run preview
 ```
 
+## ☁️ Azure Deployment
+
+Deploy this application to Azure Container Apps for production use:
+
+### Quick Deploy (Windows)
+```powershell
+.\deployment\scripts\deploy-azure.ps1
+```
+
+### Quick Deploy (Linux/Mac)
+```bash
+chmod +x deployment/scripts/deploy-azure.sh
+./deployment/scripts/deploy-azure.sh
+```
+
+**📖 See [deployment/docs/DEPLOYMENT.md](deployment/docs/DEPLOYMENT.md) for detailed deployment instructions**
+
+### What You Get
+- ✅ Fully containerized application
+- ✅ Auto-scaling (1-3 replicas)
+- ✅ Secure HTTPS with automatic certificates
+- ✅ Built-in monitoring and logging
+- ✅ Production-ready configuration
+
 ### Development Commands
 
 | Command | Description |
@@ -102,22 +138,35 @@ npm run preview
 ### Project Structure
 ```
 hornbach-real-time-s/
-├── src/
+├── src/                      # Frontend React application
 │   ├── components/           # React components
-│   │   ├── FabricIntegration.tsx    # Fabric configuration UI
-│   │   ├── SalesStream.tsx          # Live sales feed
-│   │   ├── ReorderingAgent.tsx      # AI reordering agent
-│   │   ├── ChatAgent.tsx            # Natural language chat
-│   │   ├── DashboardMetrics.tsx     # Live metrics dashboard
-│   │   └── ui/                      # Reusable UI primitives
-│   ├── lib/
-│   │   ├── fabric.ts         # Fabric integration services
-│   │   ├── types.ts          # TypeScript definitions
-│   │   └── utils.ts          # Utility functions
-│   ├── assets/               # Static assets
-│   └── styles/               # Custom CSS and themes
-├── FABRIC_INTEGRATION.md     # Complete Fabric setup guide
-├── PRD.md                    # Product requirements document
+│   ├── features/             # Feature-based modules
+│   ├── lib/                  # Core libraries & services
+│   ├── hooks/                # Custom React hooks
+│   ├── services/             # Business logic & API calls
+│   ├── types/                # TypeScript type definitions
+│   └── utils/                # Utility functions
+├── server/                   # Backend Express API
+│   ├── index.js              # Server entry point
+│   └── src/
+│       ├── config/           # Server configuration
+│       ├── middleware/       # Express middleware
+│       ├── routes/           # API routes
+│       ├── services/         # Backend services
+│       └── utils/            # Server utilities
+├── deployment/               # Deployment configuration
+│   ├── docker/              # Container definitions
+│   │   ├── Dockerfile       # Multi-stage build
+│   │   └── .dockerignore    # Build exclusions
+│   ├── scripts/             # Deployment automation
+│   │   ├── deploy-azure.*   # Initial deployment
+│   │   └── update-container-app.*  # Update scripts
+│   └── docs/                # Deployment documentation
+│       └── DEPLOYMENT.md    # Complete guide
+├── demo/                     # Demo assets
+│   └── hornbach-demo-recording.mp4  # Video walkthrough
+├── .env.example             # Environment template
+├── package.json             # Dependencies & scripts
 └── vite.config.ts           # Vite configuration
 ```
 
@@ -147,10 +196,10 @@ hornbach-real-time-s/
 The app expects these Event House tables:
 
 - **SalesStream**: Real-time sales transactions
-- **ProductMaster**: Product catalog with inventory levels
+- **ProductMaster**: Product catalog with inventory levels  
 - **InventoryEvents**: Stock level changes
 
-See [`FABRIC_INTEGRATION.md`](FABRIC_INTEGRATION.md) for complete setup instructions.
+*For complete Fabric setup instructions, see the configuration UI in the application.*
 
 ### Operational Modes
 
@@ -243,9 +292,9 @@ The app runs entirely client-side. Configuration is managed through the UI and s
 
 ## 📚 Documentation
 
-- **[Fabric Integration Guide](FABRIC_INTEGRATION.md)**: Complete setup instructions for Microsoft Fabric
-- **[Product Requirements](PRD.md)**: Detailed feature specifications and design decisions
-- **[Component Documentation](src/components/)**: Individual component READMEs and examples
+- **[Deployment Guide](deployment/docs/DEPLOYMENT.md)**: Complete Azure Container Apps setup
+- **[Demo Video](demo/hornbach-demo-recording.mp4)**: Full application walkthrough
+- **[Component Code](src/components/)**: React component implementations
 
 ## 🐛 Troubleshooting
 
@@ -260,7 +309,7 @@ npm run dev -- --port 3000
 - Verify endpoint URL format: `https://cluster.kusto.windows.net`
 - Check access token permissions
 - Ensure database name matches exactly
-- See [`FABRIC_INTEGRATION.md`](FABRIC_INTEGRATION.md) for detailed troubleshooting
+- Use the in-app Fabric Integration panel for setup guidance
 
 **Blank page or styling issues**
 - Verify Tailwind content paths in [`tailwind.config.js`](tailwind.config.js)

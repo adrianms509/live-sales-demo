@@ -6,10 +6,17 @@
 // Re-export existing types
 export * from '../lib/types';
 
+// Fabric configuration type
+export interface FabricConfiguration {
+  endpoint: string;
+  database: string;
+  accessToken?: string;
+}
+
 // Sales related types
 export interface Sale {
   id: string;
-  timestamp: string;
+  timestamp: Date | string; // Allow both for flexibility
   product: string;
   category: string;
   quantity: number;

@@ -226,7 +226,7 @@ export class ReorderingService {
       if (!recentReorder) {
         await this.triggerReorder(productName, status.currentStock, status.minStock);
       } else {
-        console.log(`⏳ Recent reorder exists for ${productName} (${recentReorder.status} at ${recentReorder.timestamp.toISOString()})`);
+        console.log(`⏳ Recent reorder exists for ${productName} (${recentReorder.status} at ${recentReorder.timestamp.toString()})`);
       }
     }
   }

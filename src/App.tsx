@@ -36,24 +36,28 @@ function App() {
 
   const handleNewSale = useCallback(async (newSale: Sale) => {
     // Ensure proper date serialization
-    const serializedSale = {
+    const serializedSale: Sale = {
       ...newSale,
-      timestamp: ensureDate(newSale.timestamp)
+      timestamp: typeof newSale.timestamp === 'string' 
+        ? newSale.timestamp 
+        : (newSale.timestamp instanceof Date ? newSale.timestamp.toISOString() : String(newSale.timestamp))
     };
     
     // Add to persistent storage (includes UI update)
-    await addSale(serializedSale as Sale);
+    await addSale(serializedSale);
   }, [addSale]);
 
   const handleNewSales = useCallback(async (newSales: Sale[]) => {
     // Handle bulk sales data from Fabric
-    const serializedSales = newSales.map(sale => ({
+    const serializedSales: Sale[] = newSales.map(sale => ({
       ...sale,
-      timestamp: ensureDate(sale.timestamp)
+      timestamp: typeof sale.timestamp === 'string' 
+        ? sale.timestamp 
+        : (sale.timestamp instanceof Date ? sale.timestamp.toISOString() : String(sale.timestamp))
     }));
     
     // Add to persistent storage (includes UI update)
-    await addSales(serializedSales as Sale[]);
+    await addSales(serializedSales);
   }, [addSales]);
 
   const handleToggleStream = () => {
@@ -103,10 +107,6 @@ function App() {
       <main className="container mx-auto px-6 py-6">
         {/* Dashboard Metrics */}
         <DashboardMetrics sales={currentSales} />
-
-
-
-
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

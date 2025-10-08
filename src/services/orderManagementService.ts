@@ -1,5 +1,5 @@
 import { getFabricService } from '../lib/fabric';
-import { PurchaseOrder, Inventory, Supplier } from '../lib/types';
+import { PurchaseOrder, InventoryMaster, Supplier } from '../lib/types';
 
 // Demo suppliers for the system
 const DEMO_SUPPLIERS: Supplier[] = [
@@ -346,7 +346,7 @@ export class OrderManagementService {
       // For demo purposes, we'll assume starting stock is somewhere between min and max
       const currentStock = Math.floor(product.minStock + (product.maxStock - product.minStock) * 0.6);
 
-      const inventoryItem: Inventory = {
+      const inventoryItem: InventoryMaster = {
         productId,
         productName: product.name,
         productCode,

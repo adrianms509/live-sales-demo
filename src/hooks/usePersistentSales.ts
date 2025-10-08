@@ -54,7 +54,7 @@ export function usePersistentSales(options: UsePersistentSalesOptions = {}): Use
   // Refs
   const storeRef = useRef<SalesDataStore | null>(null);
   const pendingSalesRef = useRef<Sale[]>([]);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Initialize store
   useEffect(() => {

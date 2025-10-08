@@ -1,11 +1,17 @@
 import express from 'express';
 import compression from 'compression';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { config, validateConfig } from './src/config/index.js';
 import { configureCors, configureHelmet, configureRateLimit, addCorrelationId, logRequests } from './src/middleware/security.js';
 import fabricRoutes from './src/routes/fabricRoutes.js';
 import chatRoutes from './src/routes/chatRoutes.js';
 import healthRoutes from './src/routes/healthRoutes.js';
 import { createErrorResponse, structuredLog } from './src/utils/helpers.js';
+
+// Get directory name in ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Validate configuration on startup
 try {
@@ -36,9 +42,13 @@ app.use('/health', healthRoutes);
 app.use('/api/fabric', fabricRoutes);
 app.use('/api/chat', chatRoutes);
 
-// 404 handler
-app.use('*', (req, res) => {
-  res.status(404).json(createErrorResponse('Endpoint not found', 404));
+// Serve static files from the React app in production
+const distPath = path.join(__dirname, '..', 'dist');
+app.use(express.static(distPath));
+
+// All remaining requests return the React app, so it can handle routing
+app.get('*', (req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'));
 });
 
 // Global error handler

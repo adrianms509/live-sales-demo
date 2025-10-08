@@ -208,7 +208,7 @@ export class FabricService {
   }
 
   isConnected(): boolean {
-    return !!(this.config.endpoint && this.config.isEnabled);
+    return !!(this.config.endpoint && this.config.database);
   }
 
   updateConfig(config: Partial<FabricConfiguration>) {
