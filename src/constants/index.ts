@@ -35,8 +35,6 @@ export const CATEGORIES = {
   ELECTRICAL: 'Elektro',
 } as const;
 
-// Demo products removed - now using live data from Fabric
-
 // Timing constants
 export const TIMING = {
   SALES_STREAM_INTERVAL: 2500, // ms between sales in demo (slower stream)
@@ -51,5 +49,3 @@ export const UI = {
   MAX_VISIBLE_SALES: 20,      // max sales shown in stream
   SALES_COUNTER_LIMIT: null,  // no limit on sales counter
 } as const;
-
-
