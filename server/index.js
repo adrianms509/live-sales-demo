@@ -23,35 +23,46 @@ try {
 
 const app = express();
 
-// Security and performance middleware
+// Serve static files FIRST (before any other middleware to avoid interference)
+const distPath = path.join(__dirname, '..', 'dist');
+app.use('/assets', express.static(path.join(distPath, 'assets'), {
+  maxAge: '1d',
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css');
+    } else if (filePath.endsWith('.js')) {
+      res.setHeader('Content-Type', 'application/javascript');
+    }
+  }
+}));
+
+// Serve other static files
+app.use(express.static(distPath, {
+  maxAge: '1d',
+  etag: true
+}));
+
+// Security and performance middleware (after static assets)
 app.use(configureHelmet());
 app.use(configureCors());
 app.use(configureRateLimit());
 app.use(compression());
 
-// Request processing middleware
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// Logging and correlation
+// Logging and correlation (for API routes only)
 app.use(addCorrelationId);
 app.use(logRequests);
 
-// Routes
+// Request processing middleware (only for API routes)
+app.use('/api', express.json({ limit: '10mb' }));
+app.use('/api', express.urlencoded({ extended: true, limit: '10mb' }));
+
+// API Routes
 app.use('/health', healthRoutes);
 app.use('/api/fabric', fabricRoutes);
 app.use('/api/chat', chatRoutes);
 
-// Serve static files from the React app in production
-const distPath = path.join(__dirname, '..', 'dist');
-app.use(express.static(distPath));
-
-// All remaining requests return the React app, so it can handle routing
-app.get('*', (req, res) => {
-  res.sendFile(path.join(distPath, 'index.html'));
-});
-
-// Global error handler
+// Global error handler (before catch-all route)
 app.use((error, req, res, next) => {
   structuredLog('error', 'Unhandled error', {
     error: error.message,
@@ -60,12 +71,25 @@ app.use((error, req, res, next) => {
     method: req.method
   }, req.correlationId);
   
-  // Don't expose internal errors in production
-  const message = config.server.environment === 'production' 
-    ? 'Internal server error' 
-    : error.message;
-    
-  res.status(500).json(createErrorResponse(message, 500));
+  // Check if this is an API request or static asset
+  const isApiRequest = req.url.startsWith('/api') || req.url.startsWith('/health');
+  
+  if (isApiRequest) {
+    // For API requests, return JSON
+    const message = config.server.environment === 'production' 
+      ? 'Internal server error' 
+      : error.message;
+    res.status(500).json(createErrorResponse(message, 500));
+  } else {
+    // For static assets or other requests, just return 500 without JSON
+    res.status(500).send('Internal Server Error');
+  }
+});
+
+// All remaining requests return the React app (SPA fallback)
+// This must be LAST, after static files, API routes, and error handler
+app.get('*', (req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'));
 });
 
 // Graceful shutdown handling

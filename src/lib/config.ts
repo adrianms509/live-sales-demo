@@ -77,6 +77,11 @@ export function getConfiguration(): AppConfig {
  * Returns the proxy endpoint URL for API calls
  */
 export function getProxyEndpoint(): string {
+  // In browsers (production), use same-origin so calls go to the container app domain
+  if (typeof window !== 'undefined') {
+    return '';
+  }
+  // In server-side or tooling contexts, fall back to localhost (useful for dev scripts/tests)
   const port = parseInt(import.meta.env.PROXY_PORT || '3001');
   return `http://localhost:${port}`;
 }

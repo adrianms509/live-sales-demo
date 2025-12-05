@@ -72,13 +72,19 @@ $ProjectRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 
 Write-Step "Project root: $ProjectRoot"
 
-# Build and push Docker image
+# Build and push Docker image (use relative Dockerfile and '.' as context)
 Write-Step "Building Docker image..."
+Push-Location $ProjectRoot
 az acr build `
     --registry $REGISTRY_NAME `
     --image "${IMAGE_NAME}:${IMAGE_TAG}" `
-    --file "$ProjectRoot/deployment/docker/Dockerfile" `
-    "$ProjectRoot"
+    --file "deployment/docker/Dockerfile" `
+    --build-arg VITE_FABRIC_ENDPOINT="$VITE_FABRIC_ENDPOINT" `
+    --build-arg VITE_FABRIC_DATABASE="$VITE_FABRIC_DATABASE" `
+    --build-arg VITE_APP_NAME="Hornbach Real-Time Sales Dashboard" `
+    --build-arg VITE_APP_VERSION="1.0.0" `
+    .
+Pop-Location
 
 # Create Container Apps Environment
 Write-Step "Creating Container Apps Environment..."
@@ -126,7 +132,7 @@ az containerapp create `
     --registry-server $ACR_LOGIN_SERVER `
     --registry-username $ACR_USERNAME `
     --registry-password $ACR_PASSWORD `
-    --target-port 3001 `
+    --target-port 8080 `
     --ingress external `
     --min-replicas 1 `
     --max-replicas 3 `
@@ -138,7 +144,7 @@ az containerapp create `
         AZURE_CLIENT_SECRET="$AZURE_CLIENT_SECRET" `
         VITE_FABRIC_ENDPOINT="$VITE_FABRIC_ENDPOINT" `
         VITE_FABRIC_DATABASE="$VITE_FABRIC_DATABASE" `
-        PROXY_PORT="3001" `
+        PORT="8080" `
         AZURE_OPENAI_ENDPOINT="$AZURE_OPENAI_ENDPOINT" `
         AZURE_OPENAI_API_KEY="$AZURE_OPENAI_API_KEY" `
         AZURE_OPENAI_DEPLOYMENT_NAME="$AZURE_OPENAI_DEPLOYMENT_NAME" `

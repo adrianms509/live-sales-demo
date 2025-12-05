@@ -1,0 +1,38 @@
+# Dependencies and builds
+node_modules
+pnpm-lock.yaml
+.yarn
+.yarn/cache
+.pnpm-store
+build
+dist
+coverage
+reports
+
+# Logs and caches
+*.log
+.eslintcache
+.cache
+
+# Env files
+.env
+.env.*
+
+# Venv / Python
+.venv
+__pycache__
+
+# IDE/OS
+.vscode
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Git
+.git
+.gitignore
+
+# Misc
+*.swp
+*.swo
+

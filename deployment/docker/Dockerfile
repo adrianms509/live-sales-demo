@@ -7,6 +7,18 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
+# Accept build-time configuration for Vite
+ARG VITE_FABRIC_ENDPOINT
+ARG VITE_FABRIC_DATABASE
+ARG VITE_APP_NAME
+ARG VITE_APP_VERSION
+
+# Expose as environment variables for the build step
+ENV VITE_FABRIC_ENDPOINT=${VITE_FABRIC_ENDPOINT}
+ENV VITE_FABRIC_DATABASE=${VITE_FABRIC_DATABASE}
+ENV VITE_APP_NAME=${VITE_APP_NAME}
+ENV VITE_APP_VERSION=${VITE_APP_VERSION}
+
 # Install all dependencies (including devDependencies for build)
 RUN npm ci
 
@@ -42,11 +54,11 @@ RUN addgroup -g 1001 -S nodejs && \
 USER nodejs
 
 # Expose the port (Container Apps will set this via environment variable)
-EXPOSE 3001
+EXPOSE 8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3001/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
+  CMD node -e "require('http').get('http://localhost:8080/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
 # Start the server (it serves both API and static files)
 CMD ["node", "server/index.js"]

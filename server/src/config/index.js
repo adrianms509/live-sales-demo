@@ -11,7 +11,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 export const config = {
   server: {
-    port: process.env.PROXY_PORT || 3001,
+    port: process.env.PORT || process.env.PROXY_PORT || 3001,
     environment: process.env.NODE_ENV || 'development',
   },
   
