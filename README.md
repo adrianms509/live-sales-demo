@@ -1,14 +1,6 @@
 # 🏪 Hornbach Real-Time Sales Dashboard
 
-
-A modern, enterprise-grade real-time sales dashboard showcasing AI-powered analytics and Microsoft Fabric integration. Experience the transformation from traditional "next-day" reporting to instant, real-time business intelligence.
-
-![Demo Preview](src/assets/images/hornbach.png)
-
-## 🎥 Demo Video
-
-**[🎬 Watch the Live Demo Recording](demo/hornbach-demo-recording.mp4)**
-
+A modern, enterprise-grade real-time sales dashboard showcasing AI-powered analytics and Microsoft Fabric integration. 
 See the Hornbach Real-Time Sales Dashboard in action! This demo showcases:
 - ⚡ Real-time sales streaming with live POS data
 - 🤖 AI agents responding automatically to inventory changes  
@@ -163,8 +155,6 @@ hornbach-real-time-s/
 │   │   └── update-container-app.*  # Update scripts
 │   └── docs/                # Deployment documentation
 │       └── DEPLOYMENT.md    # Complete guide
-├── demo/                     # Demo assets
-│   └── hornbach-demo-recording.mp4  # Video walkthrough
 ├── .env.example             # Environment template
 ├── package.json             # Dependencies & scripts
 └── vite.config.ts           # Vite configuration
@@ -292,9 +282,8 @@ The app runs entirely client-side. Configuration is managed through the UI and s
 
 ## 📚 Documentation
 
-- **[Deployment Guide](deployment/docs/DEPLOYMENT.md)**: Complete Azure Container Apps setup
-- **[Demo Video](demo/hornbach-demo-recording.mp4)**: Full application walkthrough
-- **[Component Code](src/components/)**: React component implementations
+- **[Deployment Guide](deployment/docs/DEPLOYMENT.md)**: Complete setup instructions for Azure Container Apps
+- **[Component Documentation](src/components/)**: Individual component READMEs and examples
 
 ## 🐛 Troubleshooting
 
