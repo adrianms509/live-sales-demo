@@ -1,0 +1,6 @@
+ProductId,ProductName,ProductCode,Category,CurrentStock,MinStock,MaxStock,UnitCost,SupplierId,SupplierName,LeadTimeDays,LastUpdated,CreatedDate,IsActive
+P001,Hammer,SCR-HAM,Tools,120,20,200,12.5,SUP1,Hornbach Supplies,7,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P002,Screwdriver Set,SCR-SD,Tools,80,10,150,9.99,SUP1,Hornbach Supplies,7,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P003,Electric Drill,SCR-DRL,Power Tools,40,5,60,79.5,SUP2,PowerTools GmbH,14,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P004,Paint Roller,SCR-PRL,Painting,200,30,400,7.25,SUP3,ColorHouse,5,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P005,Measuring Tape,SCR-MT,Tools,300,50,500,4.5,SUP1,Hornbach Supplies,3,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true

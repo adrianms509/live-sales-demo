@@ -1,6 +1,7 @@
 import { authService } from './authService.js';
 import { config } from '../config/index.js';
 import { createTimeoutController, parseJsonSafely } from '../utils/helpers.js';
+import { lookup } from 'dns/promises';
 
 /**
  * Clean, consolidated Fabric Service
@@ -43,6 +44,74 @@ class FabricService {
           DeltaQuantity: int
         )`,
         columns: ['AdjustmentId', 'Timestamp', 'StoreId', 'ProductCode', 'ProductName', 'DeltaQuantity']
+      }
+      ,
+      'Inventory': {
+        createCommand: `.create table Inventory (
+          ProductId: string,
+          ProductName: string,
+          ProductCode: string,
+          Category: string,
+          CurrentStock: int,
+          MinStock: int,
+          MaxStock: int,
+          UnitCost: real,
+          SupplierId: string,
+          SupplierName: string,
+          LeadTimeDays: int,
+          LastUpdated: datetime,
+          CreatedDate: datetime,
+          IsActive: bool
+        )`,
+        columns: ['ProductId','ProductName','ProductCode','Category','CurrentStock','MinStock','MaxStock','UnitCost','SupplierId','SupplierName','LeadTimeDays','LastUpdated','CreatedDate','IsActive']
+      },
+      'ProductMaster': {
+        createCommand: `.create table ProductMaster (
+          ProductId: string,
+          ProductName: string,
+          ProductCode: string,
+          Category: string,
+          Description: string,
+          UnitCost: real,
+          SupplierId: string,
+          SupplierName: string,
+          CreatedDate: datetime,
+          LastUpdated: datetime,
+          IsActive: bool
+        )`,
+        columns: ['ProductId','ProductName','ProductCode','Category','Description','UnitCost','SupplierId','SupplierName','CreatedDate','LastUpdated','IsActive']
+      },
+      'InventoryEvents': {
+        createCommand: `.create table InventoryEvents (
+          EventId: string,
+          Timestamp: datetime,
+          ProductId: string,
+          ProductCode: string,
+          DeltaQuantity: int,
+          StoreId: string,
+          Reason: string,
+          Source: string
+        )`,
+        columns: ['EventId','Timestamp','ProductId','ProductCode','DeltaQuantity','StoreId','Reason','Source']
+      }
+      ,
+      'SalesStream': {
+        createCommand: `.create table SalesStream (
+          TransactionId: string,
+          TimeGenerated: datetime,
+          ProductId: string,
+          ProductCode: string,
+          ProductName: string,
+          Category: string,
+          Quantity: int,
+          UnitPrice: real,
+          Store: string,
+          StoreId: string,
+          TotalAmount: real,
+          CustomerId: string,
+          PaymentMethod: string
+        )`,
+        columns: ['TransactionId','TimeGenerated','ProductId','ProductCode','ProductName','Category','Quantity','UnitPrice','Store','StoreId','TotalAmount','CustomerId','PaymentMethod']
       }
     };
   }

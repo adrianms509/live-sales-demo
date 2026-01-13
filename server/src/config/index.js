@@ -34,10 +34,12 @@ export const config = {
   fabric: {
     endpoint: process.env.VITE_FABRIC_ENDPOINT,
     database: process.env.VITE_FABRIC_DATABASE,
-    allowedTables: (process.env.INGEST_ALLOWED_TABLES || 'InventoryAdjustments,PurchaseOrders,Inventory')
+    allowedTables: (process.env.INGEST_ALLOWED_TABLES || 'InventoryAdjustments,PurchaseOrders,Inventory,ProductMaster,InventoryEvents,SalesStream')
       .split(',')
       .map(s => s.trim())
       .filter(Boolean),
+    // Control whether to drop & recreate tables on server startup. Set to 'true' to repopulate.
+    repopulateOnStartup: (process.env.REPOPULATE_DB_ON_STARTUP || 'false').toLowerCase() === 'true',
     continuousExportId: process.env.CONTINUOUS_EXPORT_ID || 'MirroringContinuousExport-62a4ceea-6eef-47ca-80e0-838e91f76721',
   },
   

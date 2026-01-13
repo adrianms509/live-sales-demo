@@ -17,6 +17,7 @@
         "type-check": "tsc --noEmit"
     },
     "dependencies": {
+        "csv-parser": "^3.0.0",
         "@azure/identity": "^4.6.0",
         "@azure/openai": "^2.0.0",
         "@radix-ui/react-accordion": "^1.2.3",

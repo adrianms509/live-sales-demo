@@ -8,6 +8,7 @@ import fabricRoutes from './src/routes/fabricRoutes.js';
 import chatRoutes from './src/routes/chatRoutes.js';
 import healthRoutes from './src/routes/healthRoutes.js';
 import { createErrorResponse, structuredLog } from './src/utils/helpers.js';
+import dbPopulate from './src/utils/dbPopulate.js';
 
 // Get directory name in ES modules
 const __filename = fileURLToPath(import.meta.url);
@@ -109,20 +110,42 @@ process.on('SIGTERM', () => {
   });
 });
 
-// Start server
-const server = app.listen(config.server.port, () => {
-  structuredLog('info', 'Server started', {
-    port: config.server.port,
-    environment: config.server.environment,
-    corsOrigins: config.cors.allowedOrigins,
-    fabricEndpoint: config.fabric.endpoint ? 'configured' : 'missing',
-    openaiEndpoint: config.openai.endpoint ? 'configured' : 'missing'
+// Start server (ensure DB tables exist first)
+async function startServer() {
+  try {
+    if (config.fabric.repopulateOnStartup) {
+      console.log('⚠️ REPOPULATE_DB_ON_STARTUP is enabled — will drop & recreate Fabric tables');
+      await dbPopulate();
+
+      // Flip the in-memory flag so subsequent logic knows we already repopulated this run
+      process.env.REPOPULATE_DB_ON_STARTUP = 'false';
+      config.fabric.repopulateOnStartup = false;
+      console.log('ℹ️ REPOPULATE_DB_ON_STARTUP flag set to false in memory after repopulation');
+    } else {
+      console.log('ℹ️ REPOPULATE_DB_ON_STARTUP not enabled — skipping DB repopulation on startup');
+    }
+  } catch (err) {
+    console.error('❌ Failed to populate DB tables on startup:', err.message || err);
+    // Continue startup if fabric is not available in dev environments? Exit to be safe.
+    process.exit(1);
+  }
+
+  const server = app.listen(config.server.port, () => {
+    structuredLog('info', 'Server started', {
+      port: config.server.port,
+      environment: config.server.environment,
+      corsOrigins: config.cors.allowedOrigins,
+      fabricEndpoint: config.fabric.endpoint ? 'configured' : 'missing',
+      openaiEndpoint: config.openai.endpoint ? 'configured' : 'missing'
+    });
+    
+    console.log(`🚀 Fabric proxy server running on http://localhost:${config.server.port}`);
+    console.log(`📡 Ready to proxy requests to Fabric Event House`);
+    console.log(`🌐 CORS enabled for origins:`);
+    config.cors.allowedOrigins.forEach(o => console.log(`   - ${o}`));
   });
-  
-  console.log(`🚀 Fabric proxy server running on http://localhost:${config.server.port}`);
-  console.log(`📡 Ready to proxy requests to Fabric Event House`);
-  console.log(`🌐 CORS enabled for origins:`);
-  config.cors.allowedOrigins.forEach(o => console.log(`   - ${o}`));
-});
+}
+
+startServer();
 
 export default app;

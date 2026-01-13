@@ -1,0 +1,6 @@
+ProductId,ProductName,ProductCode,Category,Description,UnitCost,SupplierId,SupplierName,CreatedDate,LastUpdated,IsActive
+P001,Hammer,SCR-HAM,Tools,16oz claw hammer,12.5,SUP1,Hornbach Supplies,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P002,Screwdriver Set,SCR-SD,Tools,6-piece screwdriver set,9.99,SUP1,Hornbach Supplies,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P003,Electric Drill,SCR-DRL,Power Tools,18V drill with battery,79.5,SUP2,PowerTools GmbH,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P004,Paint Roller,SCR-PRL,Painting,9-inch roller set,7.25,SUP3,ColorHouse,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
+P005,Measuring Tape,SCR-MT,Tools,5m steel tape measure,4.5,SUP1,Hornbach Supplies,2026-01-01T08:00:00Z,2026-01-01T08:00:00Z,true
