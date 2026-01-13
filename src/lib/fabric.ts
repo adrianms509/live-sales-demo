@@ -107,19 +107,60 @@ export class FabricService {
 
     try {
       const proxyEndpoint = getProxyEndpoint();
-      const response = await fetch(`${proxyEndpoint}/api/fabric/query`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query,
-          endpoint: this.config.endpoint,
-          database: this.config.database
-        }),
+      const requestBody = {
+        query,
+        endpoint: this.config.endpoint,
+        database: this.config.database
+      };
+
+      // Log the exact request to help debug which query is failing
+      console.log('🔁 Fabric request (frontend)', {
+        proxyEndpoint: proxyEndpoint + '/api/fabric/query',
+        endpoint: this.config.endpoint,
+        database: this.config.database,
+        queryPreview: typeof query === 'string' ? query.substring(0, 2000) : String(query),
+        fullPayload: requestBody
       });
 
+      let response;
+      try {
+        response = await fetch(`${proxyEndpoint}/api/fabric/query`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+        });
+      } catch (fetchErr) {
+        // Surface the failing request details when fetch itself fails
+        console.error('❌ Frontend fetch to /api/fabric/query failed', {
+          error: fetchErr?.message || String(fetchErr),
+          name: fetchErr?.name,
+          code: (fetchErr as any)?.code,
+          proxyEndpoint: proxyEndpoint + '/api/fabric/query',
+          requestBody
+        });
+        throw fetchErr;
+      }
+
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(`Fabric API Error: ${response.status} - ${JSON.stringify(errorData)}`);
+        // Try to read body as json/text for more context
+        let errorText = '';
+        try {
+          errorText = await response.text();
+        } catch (e) {
+          errorText = `(failed to read response body: ${(e as Error).message})`;
+        }
+
+        console.error('❌ Fabric API returned error (frontend)', {
+          status: response.status,
+          statusText: response.statusText,
+          proxyEndpoint: proxyEndpoint + '/api/fabric/query',
+          requestBody,
+          responsePreview: errorText?.slice(0, 2000)
+        });
+
+        let parsed;
+        try { parsed = JSON.parse(errorText); } catch { parsed = errorText; }
+        throw new Error(`Fabric API Error: ${response.status} - ${JSON.stringify(parsed)}`);
       }
 
       const data = await response.json();
@@ -143,9 +184,6 @@ export class FabricService {
     adjustmentId?: string; // optional idempotency key (e.g., sale id)
   }): Promise<void> {
     const { productCode, productName, store, deltaQuantity, timestamp, adjustmentId } = params;
-
-    // Ensure table exists before recording data
-    await this.ensureTableExists('InventoryAdjustments');
 
     // Create deduplication key
     const dedupeKey = adjustmentId || `${productName}-${store}-${timestamp}-${deltaQuantity}`;

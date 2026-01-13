@@ -1,3 +1,4 @@
+
 /**
  * Custom hook for managing Fabric data streaming
  */
@@ -11,8 +12,8 @@ import { toast } from 'sonner';
 
 export type StreamStatus = 'idle' | 'connecting' | 'connected' | 'completed' | 'error';
 
-// Maximum consecutive empty polls before considering the stream completed
-const MAX_EMPTY_RESPONSES = 5;
+// Tolerate more empties before slowing down
+const MAX_EMPTY_RESPONSES = 6;
 
 interface UseFabricStreamOptions {
   isRunning: boolean;
@@ -32,12 +33,11 @@ interface UseFabricStreamReturn {
   };
 }
 
- 
-export function useFabricStream({ 
-  isRunning, 
-  hasExistingData, 
-  onNewSale, 
-  onStreamComplete 
+export function useFabricStream({
+  isRunning,
+  hasExistingData,
+  onNewSale,
+  onStreamComplete
 }: UseFabricStreamOptions): UseFabricStreamReturn {
   const [status, setStatus] = useState<StreamStatus>('idle');
   const [emptyResponseCount, setEmptyResponseCount] = useState(0);
@@ -47,20 +47,25 @@ export function useFabricStream({
     total: 0,
     isLoading: false
   });
-  
+
   const fabricService = getFabricService();
-  const intervalRef = useRef<number | undefined>(undefined);
+
+  // ---- Poll loop management (no setInterval; self-scheduling setTimeout) ----
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inFlightRef = useRef(false);
+  const isRunningRef = useRef<boolean>(false);
+
+  // ---- Stream state ----
   const emptyCountRef = useRef(0);
-  const MAX_EMPTY_RESPONSES = 6; // tolerate more empties before backoff
-  const statusChangeTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const lastCommittedStatusAtRef = useRef<number>(Date.now());
-  const lastCommittedStatusRef = useRef<StreamStatus>('idle');
   // Track processed sale IDs for idempotency (avoid duplicate UI additions and adjustments)
   const processedSaleIdsRef = useRef<Set<string>>(new Set());
   // Track the latest processed timestamp to fetch only newer sales
   const lastProcessedTsRef = useRef<string>('1970-01-01T00:00:00Z');
-  // Mirror of isRunning to let async code bail out ASAP
-  const isRunningRef = useRef<boolean>(false);
+
+  // ---- Status debounce (as-is) ----
+  const statusChangeTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastCommittedStatusAtRef = useRef<number>(Date.now());
+  const lastCommittedStatusRef = useRef<StreamStatus>('idle');
 
   const normalizeTimestamp = useCallback((timestamp: string | Date): string => {
     return typeof timestamp === 'string' ? timestamp : timestamp.toISOString();
@@ -71,7 +76,7 @@ export function useFabricStream({
     if (statusChangeTimeoutRef.current) {
       clearTimeout(statusChangeTimeoutRef.current);
     }
-    
+
     // For critical statuses, update immediately
     if (newStatus === 'error' || newStatus === 'completed') {
       lastCommittedStatusRef.current = newStatus;
@@ -79,7 +84,7 @@ export function useFabricStream({
       setStatus(newStatus);
       return;
     }
-    
+
     // Enforce a minimum dwell time to avoid rapid toggling UI flicker
     const MIN_DWELL_MS_BY_STATUS: Partial<Record<StreamStatus, number>> = {
       connecting: 600,
@@ -119,38 +124,57 @@ export function useFabricStream({
     onStreamComplete();
   }, [onStreamComplete, debouncedSetStatus]);
 
+  // Single owner of scheduling; streamSales never sets intervals
+  const scheduleNext = useCallback((delayMs: number) => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    }
+    timerRef.current = setTimeout(() => {
+      if (isRunningRef.current) {
+        void streamSales(); // fire-and-forget; guard with inFlightRef inside
+      }
+    }, delayMs);
+  }, []);
+
   const streamSales = useCallback(async () => {
+    if (!isRunningRef.current) {
+      console.log('⏸️ streamSales bailed out - not running');
+      return;
+    }
+
+    // Prevent overlapping polls
+    if (inFlightRef.current) {
+      console.log('⏭️ Skipping overlapping poll');
+      return;
+    }
+    inFlightRef.current = true;
+
     const startTime = Date.now();
     console.log('🔄 streamSales started', { isRunning: isRunningRef.current, isInitialLoad, hasExistingData });
-    
+
     try {
-      // Bail out immediately if paused
-      if (!isRunningRef.current) {
-        console.log('⏸️ streamSales bailed out - not running');
-        return;
-      }
       debouncedSetStatus('connecting');
-      
-      if (!isRunningRef.current) return;
+
       if (isInitialLoad) {
         // Initial load: Get ALL data from Fabric SalesStream table
         console.log('📦 Starting initial load...');
         const liveSales = await fabricService.getAllSalesData();
         console.log('📦 Loaded', liveSales.length, 'sales from Fabric SalesStream table in', Date.now() - startTime, 'ms');
-        
+
         if (liveSales.length > 0) {
           debouncedSetStatus('connected');
           emptyCountRef.current = 0;
           setEmptyResponseCount(0);
-          
+
           // Set up progress tracking
           setLoadingProgress({
             current: 0,
             total: liveSales.length,
             isLoading: true
           });
-          
-                    // Stream initial sales one-by-one with a slow delay to mimic real-time
+
+          // Stream initial sales one-by-one with a slow delay to mimic real-time
           console.log('📦 Streaming', liveSales.length, 'initial sales one-by-one');
           for (let i = 0; i < liveSales.length; i += 1) {
             if (!isRunningRef.current) {
@@ -158,9 +182,9 @@ export function useFabricStream({
               return;
             }
             const sale = liveSales[i];
-            if (!sale) { 
+            if (!sale) {
               console.log('⚠️ Skipping null sale at index', i);
-              continue; 
+              continue;
             }
             const normalizedSale = {
               ...sale,
@@ -174,6 +198,7 @@ export function useFabricStream({
             processedSaleIdsRef.current.add(normalizedSale.id);
             console.log('✅ Processing sale', i + 1, 'of', liveSales.length, ':', normalizedSale.product);
             onNewSale(normalizedSale);
+
             // Decrement inventory for this sale (best-effort)
             fabricService.recordInventoryAdjustment({
               productName: normalizedSale.product,
@@ -204,61 +229,66 @@ export function useFabricStream({
           console.log('✅ Initial load complete -', liveSales.length, 'sales loaded');
           setLoadingProgress(prev => ({ ...prev, isLoading: false }));
           setIsInitialLoad(false);
+
           // Ensure any queued inventory adjustments are flushed
           await fabricService.flushInventoryAdjustmentsNow();
-          
-          // Update interval to faster monitoring mode
-          if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = setInterval(streamSales, TIMING.SALES_STREAM_INTERVAL);
-          }
+
+          // Move into monitoring cadence
+          scheduleNext(TIMING.SALES_STREAM_INTERVAL);
         } else {
           // No initial data
           emptyCountRef.current++;
           setEmptyResponseCount(emptyCountRef.current);
-          
+
           if (emptyCountRef.current >= MAX_EMPTY_RESPONSES) {
             handleStreamComplete();
             return;
           }
           setIsInitialLoad(false);
-          
-          // Update interval to faster monitoring mode
-          if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = setInterval(streamSales, TIMING.SALES_STREAM_INTERVAL);
-          }
+
+          // Move into monitoring cadence regardless
+          scheduleNext(TIMING.SALES_STREAM_INTERVAL);
         }
-      } else if (!isInitialLoad) {
+      } else {
         // Monitor for new data (only after initial load is complete)
         if (!isRunningRef.current) {
           console.log('⏸️ Monitoring bailed out - not running');
           return;
         }
-        console.log('🔍 Monitoring for new sales since:', lastProcessedTsRef.current);
-        const recentSales = await fabricService.getSalesSince(lastProcessedTsRef.current, 500);
+
+        // Safety margin to avoid missing slightly late-ingested rows
+        const sinceMs = new Date(lastProcessedTsRef.current).getTime();
+        const safeSinceIso = new Date(Math.max(0, sinceMs - 2000)).toISOString();
+
+        console.log('🔍 Monitoring for new sales since (safe):', safeSinceIso);
+        const recentSales = await fabricService.getSalesSince(safeSinceIso, 500);
         console.log('🔍 Monitoring - Fabric returned:', recentSales.length, 'new sales in', Date.now() - startTime, 'ms');
-        
+
         if (recentSales.length > 0) {
           debouncedSetStatus('connected');
           emptyCountRef.current = 0;
           setEmptyResponseCount(0);
-          
+
           // Add new sales
           console.log('📦 Processing', recentSales.length, 'new sales...');
           for (const sale of recentSales) {
             if (!isRunningRef.current) return;
-            if (!sale) { continue; }
+            if (!sale) continue;
+
             const normalizedSale = {
               ...sale,
               timestamp: normalizeTimestamp(sale.timestamp)
             };
-            console.log('✅ Adding new sale:', sale.product, 'from', sale.store);
+
+            // Local idempotency
             if (processedSaleIdsRef.current.has(normalizedSale.id)) {
               continue;
             }
             processedSaleIdsRef.current.add(normalizedSale.id);
+
+            console.log('✅ Adding new sale:', normalizedSale.product, 'from', normalizedSale.store);
             onNewSale(normalizedSale);
+
             // Decrement inventory for this sale (best-effort)
             fabricService.recordInventoryAdjustment({
               productName: normalizedSale.product,
@@ -267,55 +297,74 @@ export function useFabricStream({
               timestamp: normalizedSale.timestamp,
               adjustmentId: normalizedSale.id
             });
-            
-            // ✨ NEW: Check if this inventory adjustment triggers a reorder
+
+            // Reorder check (best-effort)
             try {
               const reorderingService = getReorderingService();
               await reorderingService.processInventoryAdjustment(normalizedSale.product);
             } catch (error) {
               console.warn('⚠️ Reordering check failed for', normalizedSale.product, ':', error);
             }
-            
+
             // Advance the watermark to the latest processed timestamp
             lastProcessedTsRef.current = normalizedSale.timestamp;
           }
+
           // Flush after batch
           await fabricService.flushInventoryAdjustmentsNow();
+
+          // Normal cadence while we keep getting data
+          scheduleNext(TIMING.SALES_STREAM_INTERVAL);
         } else {
           // No new data; increase backoff but do not complete prematurely
           emptyCountRef.current++;
           setEmptyResponseCount(emptyCountRef.current);
           console.log('📭 No new sales found, empty count:', emptyCountRef.current, '/', MAX_EMPTY_RESPONSES);
+
           if (emptyCountRef.current >= MAX_EMPTY_RESPONSES) {
             // Switch to a slower polling backoff instead of completing
             console.log('🐌 Switching to backoff mode:', TIMING.EMPTY_BACKOFF_MS, 'ms');
-            if (intervalRef.current) clearInterval(intervalRef.current);
-            intervalRef.current = setInterval(streamSales, TIMING.EMPTY_BACKOFF_MS);
             emptyCountRef.current = 0; // reset counter after switching pace
+            scheduleNext(TIMING.EMPTY_BACKOFF_MS);
+          } else {
+            scheduleNext(TIMING.SALES_STREAM_INTERVAL);
           }
         }
       }
-    } catch (error) {
-      handleStreamError(error as Error);
+    } catch (error: any) {
+      // If later you adopt AbortController in FabricService, treat AbortError as benign
+      if (error?.name === 'AbortError') {
+        console.log('🛑 Poll aborted (benign):', error.message);
+        scheduleNext(TIMING.SALES_STREAM_INTERVAL);
+      } else {
+        handleStreamError(error as Error);
+      }
+    } finally {
+      inFlightRef.current = false;
     }
   }, [
-    isInitialLoad, 
-    fabricService, 
-    normalizeTimestamp, 
-    onNewSale, 
-    handleStreamComplete, 
-    handleStreamError
+    isInitialLoad,
+    fabricService,
+    normalizeTimestamp,
+    onNewSale,
+    handleStreamComplete,
+    handleStreamError,
+    debouncedSetStatus, // used inside
+    hasExistingData,    // for logs only; harmless if included
+    scheduleNext
   ]);
 
   useEffect(() => {
     console.log('🎛️ useFabricStream effect triggered', { isRunning, hasExistingData });
     isRunningRef.current = isRunning;
+
+    // Stop: clear timer, reset state
     if (!isRunning) {
-      console.log('⏹️ Stream stopped, clearing interval');
+      console.log('⏹️ Stream stopped, clearing timer');
       setStatus('idle');
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = undefined;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = undefined;
       }
       return;
     }
@@ -327,6 +376,7 @@ export function useFabricStream({
     setEmptyResponseCount(0);
     // Reset processed-sale idempotency tracker on each new run
     processedSaleIdsRef.current = new Set();
+
     // Only on a true reset (no existing data) do we move the watermark forward to now
     // This prevents replays on pause/resume while allowing a clean start after reset
     if (!hasExistingData) {
@@ -336,29 +386,18 @@ export function useFabricStream({
       console.log('▶️ Resume mode: keeping watermark at', lastProcessedTsRef.current);
     }
 
-    // Start streaming immediately
+    // Kick off immediately; subsequent runs are scheduled by streamSales
     console.log('🚀 Starting immediate stream call');
-    streamSales();
-
-    // Use slower intervals to ensure proper UI synchronization
-    const interval = hasExistingData ? TIMING.SALES_STREAM_INTERVAL : 5000; // 5s for initial load, ~2.5s for monitoring
-    console.log('⏰ Setting interval to', interval, 'ms');
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-    intervalRef.current = setInterval(() => {
-      console.log('⏰ Interval triggered, calling streamSales');
-      streamSales();
-    }, interval);
+    scheduleNext(0);
 
     return () => {
       console.log('🧹 useFabricStream cleanup');
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = undefined;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = undefined;
       }
     };
-  }, [isRunning, hasExistingData, streamSales]);
+  }, [isRunning, hasExistingData, scheduleNext]);
 
   return {
     status,
